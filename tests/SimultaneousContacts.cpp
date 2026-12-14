@@ -1,6 +1,7 @@
 #include "Simulation.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -101,14 +102,16 @@ struct OrderComparison
   }
 };
 
-bool checkOrders(const char *name, const std::vector<Body> &initial)
+bool checkOrders(const char *name, const std::vector<Body> &initial,
+                 const std::vector<Vec2> &expected_velocity = {},
+                 float restitution = 0.9f)
 {
   const Totals before = measure(initial);
   const double energy_limit = before.energy == 0.0 ? 0.0 : tolerance;
   const float initial_overlap = worstContacts(initial).overlap;
   std::vector<std::size_t> order(initial.size());
   std::iota(order.begin(), order.end(), 0);
-  OrderComparison first, last;
+  std::array<OrderComparison, passes> comparisons;
   int permutations = 0;
   double max_drift = 0.0;
   double max_gain = 0.0;
@@ -116,13 +119,14 @@ bool checkOrders(const char *name, const std::vector<Body> &initial)
   double max_energy = 0.0;
   do
   {
-    Simulation simulation{.bodies = {}};
+    Simulation simulation{.bodies = {}, .response_coefficient = restitution};
     auto &bodies = simulation.bodies;
     for (const auto index : order)
       bodies.push_back(initial[index]);
 
     // Repeat only contact handling to isolate re-impacts from gravity.
     double previous_energy = before.energy;
+    float previous_overlap = initial_overlap;
     for (int pass = 1; pass <= passes; ++pass)
     {
       simulation.handleCollisions();
@@ -142,23 +146,43 @@ bool checkOrders(const char *name, const std::vector<Body> &initial)
       max_drift = std::max(max_drift, drift);
       max_gain = std::max(max_gain, gain);
 
+      auto &comparison = comparisons[pass - 1];
+      const Contacts contacts = comparison.record(bodies, order);
+      if (comparison.position_difference > tolerance ||
+          comparison.velocity_difference > tolerance ||
+          contacts.closing_speed > tolerance ||
+          (contacts.overlap > 0.0f && contacts.overlap >= previous_overlap))
+      {
+        std::fprintf(stderr,
+                     "%s order %d pass %d: position difference %g, "
+                     "velocity difference %g, closing speed %g, "
+                     "max overlap %g -> %g\n",
+                     name, permutations, pass, comparison.position_difference,
+                     comparison.velocity_difference, contacts.closing_speed,
+                     previous_overlap, contacts.overlap);
+        return false;
+      }
+      previous_overlap = contacts.overlap;
+
+      for (std::size_t i = 0; i < expected_velocity.size(); ++i)
+      {
+        const Vec2 expected = expected_velocity[order[i]];
+        if ((bodies[i].velocity - expected).magnitude() > tolerance)
+        {
+          std::fprintf(stderr,
+                       "%s order %d pass %d body %zu: expected velocity "
+                       "(%g, %g), got (%g, %g)\n",
+                       name, permutations, pass, order[i], expected.x,
+                       expected.y, bodies[i].velocity.x, bodies[i].velocity.y);
+          return false;
+        }
+      }
+
       if (pass == 1)
       {
-        first.record(bodies, order);
         min_energy = std::min(min_energy, after.energy);
         max_energy = std::max(max_energy, after.energy);
       }
-    }
-    const Contacts contacts = last.record(bodies, order);
-    if (contacts.closing_speed > tolerance ||
-        contacts.overlap >= initial_overlap)
-    {
-      std::fprintf(stderr,
-                   "%s order %d after %d passes: closing speed %g, "
-                   "max overlap %g -> %g\n",
-                   name, permutations, passes, contacts.closing_speed,
-                   initial_overlap, contacts.overlap);
-      return false;
     }
     ++permutations;
   } while (std::next_permutation(order.begin(), order.end()));
@@ -167,9 +191,38 @@ bool checkOrders(const char *name, const std::vector<Body> &initial)
               "first pass energy %g -> [%g, %g]\n",
               name, permutations, max_drift, max_gain, before.energy,
               min_energy, max_energy);
-  first.report(1);
-  last.report(passes);
+  comparisons.front().report(1);
+  comparisons.back().report(passes);
   return true;
+}
+
+bool checkIndependentImpact()
+{
+  // The extreme mass ratio exhausts the sweep budget in the left cluster.
+  Simulation simulation{
+      .bodies = {Body(1e6f, 1.0f, {-1.5f, 0.0f}, {1.0f, 0.0f}), Body({}, {}),
+                 Body(1e6f, 1.0f, {1.5f, 0.0f}, {-1.0f, 0.0f}),
+                 Body(3.0f, 1.0f, {10.0f, 0.0f}, {1.0f, 2.0f}),
+                 Body({11.0f, 0.0f}, {-1.0f, 0.0f})}};
+  const Totals before = measure(simulation.bodies);
+  simulation.handleCollisions();
+  const auto &bodies = simulation.bodies;
+  const Totals after = measure(bodies);
+  const Contacts contacts = worstContacts(bodies);
+  std::printf("Extreme trap with independent pair: closing speed %g\n",
+              contacts.closing_speed);
+  if (after.energy <= before.energy &&
+      std::hypot(after.px - before.px, after.py - before.py) <= tolerance &&
+      contacts.closing_speed < 1.0f &&
+      bodies[1].position.magnitude() <= tolerance &&
+      bodies[1].velocity.magnitude() <= tolerance &&
+      (bodies[0].position + bodies[2].position).magnitude() <= tolerance &&
+      (bodies[0].velocity + bodies[2].velocity).magnitude() <= tolerance &&
+      (bodies[3].velocity - Vec2{0.05f, 2.0f}).magnitude() <= tolerance &&
+      (bodies[4].velocity - Vec2{1.85f, 0.0f}).magnitude() <= tolerance)
+    return true;
+  std::fprintf(stderr, "Incorrect response in disconnected clusters\n");
+  return false;
 }
 } // namespace
 
@@ -177,9 +230,10 @@ int main()
 {
   std::vector<Body> line = {Body({-1.5f, 0.0f}, {1.0f, 0.0f}), Body({}, {}),
                             Body({1.5f, 0.0f}, {-1.0f, 0.0f})};
-  bool passed = checkOrders("symmetric impact", line);
+  const std::vector<Vec2> rebound = {{-0.9f, 0.0f}, {}, {0.9f, 0.0f}};
+  bool passed = checkOrders("symmetric impact", line, rebound);
   line.front().mass = line.back().mass = 10.0f;
-  passed &= checkOrders("trapped center", line);
+  passed &= checkOrders("trapped center", line, rebound);
 
   // All ten pairs overlap, with nonzero momentum on both axes.
   std::vector<Body> cluster = {Body({-0.6f, -0.6f}, {1.0f, 1.0f}),
@@ -187,9 +241,41 @@ int main()
                                Body({0.6f, 0.6f}, {-0.5f, -1.0f}),
                                Body({-0.6f, 0.6f}, {1.0f, -0.5f}),
                                Body({}, {})};
-  passed &= checkOrders("dense impact", cluster);
+
+  // At compression the cluster translates and rotates as a rigid body.
+  // The initial angular momentum about its center is -1.2, inertia 3.48.
+  std::vector<Vec2> outgoing;
+  for (const auto &body : cluster)
+  {
+    const Vec2 r = body.position - Vec2{0.1f, -0.1f};
+    const Vec2 compressed =
+        Vec2{-0.5f, 0.5f} / 6.0f + (-1.2f / 3.48f) * Vec2{-r.y, r.x};
+    outgoing.push_back(compressed + 0.9f * (compressed - body.velocity));
+  }
+  passed &= checkOrders("dense impact", cluster, outgoing);
   for (Body &body : cluster)
     body.velocity = {};
   passed &= checkOrders("dense at rest", cluster);
+
+  // Compression gives all three 5/3. Elastic rebound would close the
+  // initially separating right pair, which then shares its momentum.
+  const std::vector<Body> mixed = {Body({-1.5f, 0.0f}, {4.0f, 0.0f}),
+                                   Body({}, {}),
+                                   Body({1.5f, 0.0f}, {1.0f, 0.0f})};
+  passed &= checkOrders("mixed elastic", mixed,
+                        {{-2.0f / 3, 0}, {17.0f / 6, 0}, {17.0f / 6, 0}}, 1.0f);
+  passed &= checkOrders("mixed inelastic", mixed,
+                        std::vector<Vec2>(3, {5.0f / 3, 0}), 0.0f);
+  passed &=
+      checkOrders("coincident at rest", {Body(3.0f, 1.0f, {}, {}), Body({}, {}),
+                                         Body({0.0f, 1.5f}, {})});
+
+  // Both contacts start closing. The stronger one separates the other,
+  // so the weaker contact must release its entire trial impulse.
+  passed &= checkOrders("released contact",
+                        {Body({}, {}), Body({1.8f, 0.0f}, {-2.0f, 0.0f}),
+                         Body({0.5f, 1.7f}, {0.0f, -0.1f})},
+                        {{-1.9f, 0.0f}, {-0.1f, 0.0f}, {0.0f, -0.1f}});
+  passed &= checkIndependentImpact();
   return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }
