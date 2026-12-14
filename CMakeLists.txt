@@ -30,3 +30,15 @@ target_include_directories(NBody PRIVATE include)
 
 # Link SFML
 target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(QuadtreeInsertion
+    tests/QuadtreeInsertion.cpp
+    src/Quad.cpp
+    src/Quadtree.cpp
+  )
+  target_include_directories(QuadtreeInsertion PRIVATE include)
+  add_test(NAME QuadtreeInsertion COMMAND QuadtreeInsertion)
+  set_tests_properties(QuadtreeInsertion PROPERTIES TIMEOUT 5)
+endif()
