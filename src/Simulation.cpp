@@ -5,6 +5,10 @@
 void Simulation::update()
 {
   handleCollisions();
+  // Startup and spawns require fresh initial accelerations for every body.
+  if (acceleration_body_count != bodies.size())
+    attract();
+
   updatePositions();
   attract();
   updateVelocities();
@@ -30,6 +34,7 @@ void Simulation::attract()
   {
     body.acceleration = qtree.acceleration(body.position);
   }
+  acceleration_body_count = bodies.size();
 };
 
 void Simulation::updateVelocities()
