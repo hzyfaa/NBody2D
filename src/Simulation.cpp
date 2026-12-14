@@ -49,19 +49,32 @@ void Simulation::handleCollisions()
       Body &a = bodies[i];
       Body &b = bodies[j];
 
-      Vec2 delta = b.position - a.position;
+      const Vec2 delta = b.position - a.position;
       const float dist = delta.magnitude();
 
       if (const float min_dist = a.radius + b.radius; dist < min_dist)
       {
-        Vec2 normal = delta.normal();
-
-        Vec2 relative_vel = b.velocity - a.velocity;
-
-        float impulse = -(1.0f + response_coefficient) * relative_vel.dot(normal);
-        impulse /= (1.0f / a.mass + 1.0f / b.mass);
-        a.velocity -= (impulse * normal) / a.mass;
-        b.velocity += (impulse * normal) / b.mass;
+        const Vec2 relative_vel = b.velocity - a.velocity;
+        Vec2 normal;
+        if (dist == 0.0f)
+        {
+          // No impact direction is known. Separate along relative motion.
+          normal = relative_vel.normal();
+          if (normal == Vec2())
+            normal = {1.0f, 0.0f};
+        }
+        else
+        {
+          normal = delta / dist;
+          const float normal_speed = relative_vel.dot(normal);
+          if (normal_speed < 0.0f)
+          {
+            float impulse = -(1.0f + response_coefficient) * normal_speed;
+            impulse /= (1.0f / a.mass + 1.0f / b.mass);
+            a.velocity -= (impulse * normal) / a.mass;
+            b.velocity += (impulse * normal) / b.mass;
+          }
+        }
 
         const float overlap = (min_dist - dist) * position_correction;
         const Vec2 correction = normal * overlap;
