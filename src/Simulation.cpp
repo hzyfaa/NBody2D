@@ -11,7 +11,7 @@
 void Simulation::update()
 {
   handleCollisions();
-  // Startup and spawns require fresh initial accelerations for every body.
+  // Startup, spawns and contact corrections need gravity before the drift.
   if (acceleration_body_count != bodies.size())
     attract();
 
@@ -62,14 +62,15 @@ struct Neighbor
 
 struct ContactBody
 {
+  Vec2 initial_position;
   double vx, vy;
   double inverse_mass;
   std::vector<Neighbor> neighbors;
   bool visited = false;
 
   explicit ContactBody(const Body &t_body)
-      : vx(t_body.velocity.x), vy(t_body.velocity.y),
-        inverse_mass(1.0 / t_body.mass)
+      : initial_position(t_body.position), vx(t_body.velocity.x),
+        vy(t_body.velocity.y), inverse_mass(1.0 / t_body.mass)
   {
   }
 };
@@ -262,6 +263,12 @@ void Simulation::handleCollisions()
 
   // A slow cluster must not suppress restitution in an unrelated impact.
   for (std::size_t i = 0; i < state.size(); ++i)
+  {
     if (!state[i].visited && !state[i].neighbors.empty())
       solveCluster(i, state, bodies, position_correction, response_coefficient);
+
+    // A moved source changes gravity even for bodies outside its cluster.
+    if (bodies[i].position != state[i].initial_position)
+      acceleration_body_count = 0;
+  }
 }
