@@ -1,14 +1,30 @@
 #include "Quadtree.h"
 
-#include <ostream>
+#include <array>
+#include <cmath>
+#include <limits>
 #include <ranges>
 
 void Quadtree::clear(Quad quad)
 {
   nodes.clear();
   parents.clear();
+  buckets.clear();
   nodes.emplace_back(quad, 0);
 };
+
+void Quadtree::addToBucket(const std::size_t node, const Source source)
+{
+  Node &leaf = nodes[node];
+  auto &bucket = buckets[node];
+  if (bucket.empty())
+    bucket.push_back({leaf.position, leaf.mass});
+  bucket.push_back(source);
+
+  leaf.mass += source.mass;
+  leaf.position +=
+      (source.position - leaf.position) * (source.mass / leaf.mass);
+}
 
 void Quadtree::insert(const Vec2 body_position, const float body_mass)
 {
@@ -30,6 +46,12 @@ void Quadtree::insert(const Vec2 body_position, const float body_mass)
   const Vec2 p = nodes[node].position;
   const float m = nodes[node].mass;
 
+  if (buckets.contains(node))
+  {
+    addToBucket(node, {body_position, body_mass});
+    return;
+  }
+
   if (body_position == p)
   {
     nodes[node].mass += body_mass;
@@ -44,7 +66,21 @@ void Quadtree::insert(const Vec2 body_position, const float body_mass)
 
     if (q1 == q2)
     {
+      const Quad &parent = nodes[node].quad;
       node = children + q1;
+      const Quad &child = nodes[node].quad;
+      // Smaller offsets cannot move a split that already rounded back.
+      const bool can_split_x =
+          p.x != body_position.x && child.center.x != parent.center.x;
+      const bool can_split_y =
+          p.y != body_position.y && child.center.y != parent.center.y;
+      if (!(child.size < parent.size) || (!can_split_x && !can_split_y))
+      {
+        nodes[node].position = p;
+        nodes[node].mass = m;
+        addToBucket(node, {body_position, body_mass});
+        return;
+      }
     }
     else
     {
@@ -104,6 +140,14 @@ Vec2 Quadtree::acceleration(const Vec2 position)
   auto result = Vec2();
   std::size_t node = ROOT;
 
+  const auto accumulate = [&](Vec2 d, float d_sq, float mass)
+  {
+    const float denom = (d_sq + epsilon_sq) * std::sqrt(d_sq);
+    const float scale =
+        (denom == 0) ? std::numeric_limits<float>::max() : (mass / denom);
+    result += d * scale;
+  };
+
   while (true)
   {
     Node &n = nodes[node];
@@ -112,11 +156,18 @@ Vec2 Quadtree::acceleration(const Vec2 position)
     if (const float d_sq = d.mag_sq();
         n.isLeaf() || (n.quad.size * n.quad.size) < (d_sq * theta_sq))
     {
-      const float denom = (d_sq + epsilon_sq) * std::sqrt(d_sq);
-      const float min =
-          (denom == 0) ? std::numeric_limits<float>::max() : (n.mass / denom);
-
-      result += d * min;
+      if (const auto it = buckets.find(node); it != buckets.end())
+      {
+        for (const Source &source : it->second)
+        {
+          const Vec2 delta = source.position - position;
+          accumulate(delta, delta.mag_sq(), source.mass);
+        }
+      }
+      else
+      {
+        accumulate(d, d_sq, n.mass);
+      }
 
       if (n.next == 0)
         break;
