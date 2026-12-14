@@ -34,7 +34,8 @@ target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
 include(CTest)
 if(BUILD_TESTING)
   foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry
-                             CollisionContacts VerletInitialization)
+                             CollisionContacts SimultaneousContacts
+                             VerletInitialization)
     add_executable(${test_name}
       tests/${test_name}.cpp
       src/Quad.cpp
@@ -45,5 +46,6 @@ if(BUILD_TESTING)
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
   target_sources(CollisionContacts PRIVATE src/Simulation.cpp)
+  target_sources(SimultaneousContacts PRIVATE src/Simulation.cpp)
   target_sources(VerletInitialization PRIVATE src/Simulation.cpp)
 endif()
