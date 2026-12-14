@@ -1,5 +1,7 @@
 #ifndef QUADTREE_H
 #define QUADTREE_H
+#include <cstddef>
+#include <unordered_map>
 #include <vector>
 
 #include "Node.h"
@@ -7,6 +9,15 @@
 class Quadtree
 {
   static constexpr int ROOT = 0;
+
+  struct Source
+  {
+    Vec2 position;
+    float mass;
+  };
+
+  std::unordered_map<std::size_t, std::vector<Source>> buckets;
+  void addToBucket(std::size_t node, Source source);
 
 public:
   Quadtree(const float t_theta_sq, const float t_epsilon_sq)
