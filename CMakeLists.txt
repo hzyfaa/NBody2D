@@ -34,7 +34,7 @@ target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
 include(CTest)
 if(BUILD_TESTING)
   foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry
-                             CollisionContacts SimultaneousContacts
+                             CollisionPairs CollisionContacts SimultaneousContacts
                              VerletInitialization)
     add_executable(${test_name}
       tests/${test_name}.cpp

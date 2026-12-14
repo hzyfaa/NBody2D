@@ -1,5 +1,6 @@
 #include "Simulation.h"
 
+#include "CollisionPairs.h"
 #include "Quad.h"
 
 #include <algorithm>
@@ -245,21 +246,22 @@ void Simulation::handleCollisions()
     state.emplace_back(body);
 
   // Freeze the entire contact geometry before moving any body.
-  for (std::size_t i = 0; i < bodies.size(); ++i)
+  const auto checkPair = [&](std::size_t i, std::size_t j)
   {
-    for (std::size_t j = i + 1; j < bodies.size(); ++j)
+    const Vec2 delta = bodies[j].position - bodies[i].position;
+    const float dist = delta.magnitude();
+    const float overlap = bodies[i].radius + bodies[j].radius - dist;
+    if (overlap > 0.0f)
     {
-      const Vec2 delta = bodies[j].position - bodies[i].position;
-      const float dist = delta.magnitude();
-      const float overlap = bodies[i].radius + bodies[j].radius - dist;
-      if (overlap > 0.0f)
-      {
-        const Vec2 normal = dist > 0.0f ? delta / dist : Vec2();
-        state[i].neighbors.push_back({j, normal, overlap});
-        state[j].neighbors.push_back({i, normal * -1.0f, overlap});
-      }
+      const Vec2 normal = dist > 0.0f ? delta / dist : Vec2();
+      state[i].neighbors.push_back({j, normal, overlap});
+      state[j].neighbors.push_back({i, normal * -1.0f, overlap});
     }
-  }
+  };
+  CollisionPairs::sweep(bodies, checkPair);
+  // Preserve the all-pairs traversal order for separation and impulses.
+  for (auto &body : state)
+    std::ranges::sort(body.neighbors, {}, &Neighbor::index);
 
   // A slow cluster must not suppress restitution in an unrelated impact.
   for (std::size_t i = 0; i < state.size(); ++i)
