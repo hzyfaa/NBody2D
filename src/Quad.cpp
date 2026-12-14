@@ -29,11 +29,12 @@ int Quad::findQuad(const Vec2 &pos) const
 std::array<Quad, 4> Quad::subdivide() const
 {
   std::array quads = {*this, *this, *this, *this};
+  const float offset = size * 0.25f;
   for (int i = 0; i < 4; ++i)
   {
     quads[i].size *= 0.5f;
-    quads[i].center.x += (static_cast<float>(i & 1) - 0.5f) * size;
-    quads[i].center.y += (static_cast<float>(i >> 1) - 0.5f) * size;
+    quads[i].center.x += (i & 1) ? offset : -offset;
+    quads[i].center.y += (i & 2) ? offset : -offset;
   }
   return quads;
 }
