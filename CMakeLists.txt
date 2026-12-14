@@ -33,12 +33,14 @@ target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
 
 include(CTest)
 if(BUILD_TESTING)
-  add_executable(QuadtreeInsertion
-    tests/QuadtreeInsertion.cpp
-    src/Quad.cpp
-    src/Quadtree.cpp
-  )
-  target_include_directories(QuadtreeInsertion PRIVATE include)
-  add_test(NAME QuadtreeInsertion COMMAND QuadtreeInsertion)
-  set_tests_properties(QuadtreeInsertion PROPERTIES TIMEOUT 5)
+  foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry)
+    add_executable(${test_name}
+      tests/${test_name}.cpp
+      src/Quad.cpp
+      src/Quadtree.cpp
+    )
+    target_include_directories(${test_name} PRIVATE include)
+    add_test(NAME ${test_name} COMMAND ${test_name})
+    set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
+  endforeach()
 endif()
