@@ -1,5 +1,6 @@
 #ifndef SIMULATION_H
 #define SIMULATION_H
+#include <cstddef>
 #include <vector>
 
 #include "Body.h"
@@ -16,6 +17,7 @@ public:
   float position_correction = 0.1f;
   float response_coefficient = 0.90f;
   Quadtree qtree = Quadtree(theta * theta, epsilon *epsilon);
+  std::size_t acceleration_body_count = 0;
 
   void update();
   void updatePositions();
