@@ -21,6 +21,7 @@ private:
   Simulation &simulation;
   Camera camera;
   std::optional<Vec2> drag_start;
+  std::optional<Vec2> pan_anchor;
   std::vector<sf::Vertex> body_vertices;
 
   void drawBodies(sf::RenderWindow &window);

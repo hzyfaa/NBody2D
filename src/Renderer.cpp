@@ -23,6 +23,19 @@ std::vector<sf::Vector2f> makeCircleStrip()
 
 void Renderer::handleMouseEvent(const sf::Event &event)
 {
+  if (event.type == sf::Event::LostFocus)
+  {
+    pan_anchor.reset();
+    return;
+  }
+
+  if (event.type == sf::Event::MouseMoved)
+  {
+    if (pan_anchor)
+      camera.panTo(*pan_anchor, Vec2(event.mouseMove.x, event.mouseMove.y));
+    return;
+  }
+
   if (event.type == sf::Event::MouseWheelScrolled)
   {
     const auto &wheel = event.mouseWheelScroll;
@@ -35,10 +48,23 @@ void Renderer::handleMouseEvent(const sf::Event &event)
       event.type != sf::Event::MouseButtonReleased)
     return;
   const auto &button = event.mouseButton;
+  const Vec2 cursor(button.x, button.y);
+  if (button.button == sf::Mouse::Right)
+  {
+    if (event.type == sf::Event::MouseButtonPressed)
+      pan_anchor = camera.screenToWorld(cursor);
+    else if (pan_anchor)
+    {
+      camera.panTo(*pan_anchor, cursor);
+      pan_anchor.reset();
+    }
+    return;
+  }
+
   if (button.button != sf::Mouse::Left)
     return;
 
-  const Vec2 position = camera.screenToWorld(Vec2(button.x, button.y));
+  const Vec2 position = camera.screenToWorld(cursor);
   if (event.type == sf::Event::MouseButtonPressed)
     drag_start = position;
   else if (drag_start)
