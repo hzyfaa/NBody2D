@@ -18,7 +18,7 @@ int main()
   window.setKeyRepeatEnabled(false);
 
   Simulation simulation;
-  Renderer renderer(window, simulation);
+  Renderer renderer(window.getSize(), simulation);
   FixedStepScheduler scheduler;
 
   // *** main loop ***
@@ -40,25 +40,12 @@ int main()
         else if (event.key.code == sf::Keyboard::Period)
           scheduler.requestStep();
       }
-      if (event.type == sf::Event::MouseButtonPressed)
-      {
-        if (event.mouseButton.button == sf::Mouse::Left)
-        {
-          renderer.handlePress();
-        }
-      }
-      if (event.type == sf::Event::MouseButtonReleased)
-      {
-        if (event.mouseButton.button == sf::Mouse::Left)
-        {
-          renderer.handleRelease();
-        }
-      }
+      renderer.handleMouseEvent(event);
     }
 
     scheduler.advance([&] { simulation.update(); });
     window.clear();
-    renderer.update();
+    renderer.update(window);
     window.display();
   }
 
