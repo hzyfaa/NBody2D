@@ -15,6 +15,12 @@ Vec2 Camera::screenToWorld(Vec2 screen_pos) const
   return world_center + Vec2(offset.x, -offset.y) / pixels_per_unit;
 }
 
+void Camera::reset()
+{
+  world_center = {};
+  pixels_per_unit = 1.0f;
+}
+
 void Camera::panTo(Vec2 world_anchor, Vec2 cursor)
 {
   world_center += world_anchor - screenToWorld(cursor);

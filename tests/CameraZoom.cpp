@@ -96,6 +96,12 @@ void checkPan(float ticks, float scale)
              "pan distance in world units");
   camera.panTo(anchor, start);
   checkPoint(camera.worldToScreen({}), center, "pan left and down");
+
+  camera.panTo(anchor, end);
+  camera.reset();
+  check(camera.scale() == 1, "reset restores unit scale");
+  checkPoint(camera.worldToScreen({}), center, "reset centers origin");
+  checkPoint(camera.screenToWorld({410, 390}), {60, -40}, "reset axes");
 }
 
 void checkDrag()
@@ -172,6 +178,19 @@ void checkPanDrag()
   button(sf::Event::MouseButtonReleased, sf::Mouse::Left, 300, 300);
   check(simulation.bodies.size() == 2, "spawn after focus loss");
   checkPoint(simulation.bodies[1].position, {-40, 60}, "focus loss ends pan");
+
+  // Reset with both buttons down. Only the world-space launch survives.
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Left, 300, 300);
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Right, 300, 300);
+  move(380, 240);
+  renderer.resetCamera();
+  move(430, 250);
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Right, 450, 260);
+  check(simulation.bodies.size() == 2, "reset does not spawn");
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Left, 370, 330);
+  check(simulation.bodies.size() == 3, "one spawn across reset");
+  checkPoint(simulation.bodies[2].position, {-40, 60}, "reset keeps launch");
+  checkPoint(simulation.bodies[2].velocity, {60, -40}, "reset ends pan");
 }
 } // namespace
 

@@ -21,6 +21,12 @@ std::vector<sf::Vector2f> makeCircleStrip()
 }
 } // namespace
 
+void Renderer::resetCamera()
+{
+  pan_anchor.reset();
+  camera.reset();
+}
+
 void Renderer::handleMouseEvent(const sf::Event &event)
 {
   if (event.type == sf::Event::LostFocus)
