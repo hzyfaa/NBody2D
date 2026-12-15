@@ -1,5 +1,7 @@
 #include <SFML/Graphics.hpp>
+#include <cstdint>
 
+#include "FixedStepScheduler.h"
 #include "Renderer.h"
 #include "Simulation.h"
 
@@ -16,6 +18,7 @@ int main()
 
   Simulation simulation;
   Renderer renderer(window, simulation);
+  FixedStepScheduler scheduler;
 
   // *** main loop ***
   while (window.isOpen())
@@ -24,10 +27,7 @@ int main()
     while (window.pollEvent(event))
     {
       if (event.type == sf::Event::Closed)
-      {
-        window.close();
-        break;
-      }
+        return 0;
       if (event.type == sf::Event::MouseButtonPressed)
       {
         if (event.mouseButton.button == sf::Mouse::Left)
@@ -44,7 +44,7 @@ int main()
       }
     }
 
-    simulation.update();
+    scheduler.advance([&] { simulation.update(); });
     window.clear();
     renderer.update();
     window.display();
