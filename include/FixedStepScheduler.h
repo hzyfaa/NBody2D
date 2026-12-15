@@ -8,10 +8,42 @@ template <typename Clock = std::chrono::steady_clock> class FixedStepScheduler
   static constexpr int steps_per_second = 60;
   typename Clock::time_point previous = Clock::now();
   std::chrono::nanoseconds remainder{};
+  bool paused = false;
+  unsigned pending_steps = 0;
 
 public:
+  bool isPaused() const { return paused; }
+
+  void togglePause()
+  {
+    paused = !paused;
+    if (!paused)
+    {
+      // Resume with a full tick to wait, even if no frames ran while paused.
+      previous = Clock::now();
+      remainder = {};
+      pending_steps = 0;
+    }
+  }
+
+  void requestStep()
+  {
+    if (paused)
+      ++pending_steps;
+  }
+
   template <typename Update> void advance(Update update)
   {
+    if (paused)
+    {
+      if (pending_steps > 0)
+      {
+        --pending_steps;
+        update();
+      }
+      return;
+    }
+
     using namespace std::chrono_literals;
     const auto start = Clock::now();
     const auto elapsed =

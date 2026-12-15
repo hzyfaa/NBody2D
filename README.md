@@ -42,5 +42,7 @@ Interactive 2D N-body simulation built using C++ and SFML
     ```
 
 ## Usage
+- Press **Space** to pause or resume. You can still spawn bodies while paused.
+- Press **.** (period) while paused to advance one physics step (1/60 s).
 - Hold left click + drag: spawn body and draw vector
 - Release mouse: launch body

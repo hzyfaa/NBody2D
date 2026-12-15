@@ -37,6 +37,41 @@ bool checkFrame(Scheduler &scheduler, const char *name, nanoseconds elapsed,
   return false;
 }
 
+bool checkPause()
+{
+  Scheduler scheduler;
+  scheduler.requestStep();
+  bool passed = checkFrame(scheduler, "step ignored while running", 16ms, 0);
+  scheduler.togglePause();
+  passed &= checkFrame(scheduler, "paused with partial tick", 1ms, 0);
+  passed &= checkFrame(scheduler, "long pause", 24h, 0);
+
+  scheduler.requestStep();
+  passed &= checkFrame(scheduler, "single step", 1h, 1, 50ms);
+  passed &= checkFrame(scheduler, "still paused after slow step", 0ns, 0);
+  scheduler.requestStep();
+  scheduler.requestStep();
+  passed &= checkFrame(scheduler, "first of two presses", 0ns, 1);
+  passed &= checkFrame(scheduler, "second of two presses", 0ns, 1);
+  passed &= checkFrame(scheduler, "no more presses", 1s, 0);
+
+  ManualClock::current += 24h;
+  scheduler.togglePause();
+  passed &= checkFrame(scheduler, "resume without catch-up", 0ns, 0);
+  passed &= checkFrame(scheduler, "fresh tick after resume", 16'666'666ns, 0);
+  passed &= checkFrame(scheduler, "first resumed tick", 1ns, 1);
+  passed &= checkFrame(scheduler, "normal catch-up restored", 33'333'333ns, 2);
+
+  scheduler.togglePause();
+  scheduler.requestStep();
+  ManualClock::current += 1h;
+  scheduler.togglePause();
+  passed &= checkFrame(scheduler, "pause and resume between frames", 0ns, 0);
+  scheduler.togglePause();
+  passed &= checkFrame(scheduler, "resume cleared pending step", 0ns, 0);
+  return passed;
+}
+
 template <int fps> bool checkRate()
 {
   using Frame = std::chrono::duration<int, std::ratio<1, fps>>;
@@ -92,6 +127,7 @@ int main()
   passed &= checkFrame(jitter, "three ticks due", 34ms, 2);
   passed &= checkFrame(jitter, "excess tick dropped", 0ns, 0);
 
+  passed &= checkPause();
   passed &= checkRate<30>();
   passed &= checkRate<60>();
   passed &= checkRate<144>();
