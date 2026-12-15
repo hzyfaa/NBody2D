@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
@@ -27,11 +28,23 @@ void Renderer::resetCamera()
   camera.reset();
 }
 
-void Renderer::handleMouseEvent(const sf::Event &event)
+void Renderer::handleEvent(const sf::Event &event)
 {
   if (event.type == sf::Event::LostFocus)
   {
+    left_shift = right_shift = false;
     pan_anchor.reset();
+    return;
+  }
+
+  if (event.type == sf::Event::KeyPressed ||
+      event.type == sf::Event::KeyReleased)
+  {
+    const bool pressed = event.type == sf::Event::KeyPressed;
+    if (event.key.code == sf::Keyboard::LShift)
+      left_shift = pressed;
+    else if (event.key.code == sf::Keyboard::RShift)
+      right_shift = pressed;
     return;
   }
 
@@ -70,19 +83,62 @@ void Renderer::handleMouseEvent(const sf::Event &event)
   if (button.button != sf::Mouse::Left)
     return;
 
-  const Vec2 position = camera.screenToWorld(cursor);
   if (event.type == sf::Event::MouseButtonPressed)
-    drag_start = position;
+  {
+    if (left_shift || right_shift)
+    {
+      drag_start.reset();
+      selectBodyAt(cursor);
+    }
+    else
+      drag_start = camera.screenToWorld(cursor);
+  }
   else if (drag_start)
   {
+    const Vec2 position = camera.screenToWorld(cursor);
     simulation.bodies.emplace_back(*drag_start, position - *drag_start);
     drag_start.reset();
   }
 }
 
+void Renderer::selectBodyAt(Vec2 cursor)
+{
+  constexpr float pick_radius = 5.0f;
+  float best_distance_sq = pick_radius * pick_radius;
+  bool direct_hit = false;
+  selected_index.reset();
+  for (std::size_t i = 0; i < simulation.bodies.size(); ++i)
+  {
+    const Body &body = simulation.bodies[i];
+    const float radius = body.radius * camera.scale();
+    const float distance_sq =
+        (camera.worldToScreen(body.position) - cursor).mag_sq();
+    const bool inside = distance_sq <= radius * radius;
+    // Prefer a disk under the cursor, then the nearest center, then draw order.
+    if (direct_hit && !inside)
+      continue;
+    if ((inside && !direct_hit) || distance_sq <= best_distance_sq)
+    {
+      selected_index = i;
+      best_distance_sq = distance_sq;
+      direct_hit = inside;
+    }
+  }
+}
+
+const Body *Renderer::selectedBody() const
+{
+  // Spawning can reallocate the vector, but existing indices stay in order.
+  if (!selected_index || *selected_index >= simulation.bodies.size())
+    return nullptr;
+  return &simulation.bodies[*selected_index];
+}
+
 void Renderer::update(sf::RenderWindow &window)
 {
   drawBodies(window);
+  if (const Body *body = selectedBody())
+    drawSelection(window, *body);
   if (drag_start)
     drawSpawnPreview(window);
 }
@@ -104,6 +160,19 @@ void Renderer::drawBodies(sf::RenderWindow &window)
     }
   }
   window.draw(body_vertices.data(), body_vertices.size(), sf::TriangleStrip);
+}
+
+void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
+{
+  const Vec2 center = camera.worldToScreen(body.position);
+  const float radius = std::max(6.0f, body.radius * camera.scale() + 3.0f);
+  sf::CircleShape ring(radius);
+  ring.setOrigin(radius, radius);
+  ring.setPosition(center.x, center.y);
+  ring.setFillColor(sf::Color::Transparent);
+  ring.setOutlineColor(sf::Color::Cyan);
+  ring.setOutlineThickness(2.0f);
+  window.draw(ring);
 }
 
 void Renderer::drawSpawnPreview(sf::RenderWindow &window) const

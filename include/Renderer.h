@@ -3,6 +3,7 @@
 #include "Camera.h"
 #include "Simulation.h"
 #include <SFML/Graphics.hpp>
+#include <cstddef>
 #include <optional>
 #include <vector>
 
@@ -15,7 +16,8 @@ public:
   }
 
   void resetCamera();
-  void handleMouseEvent(const sf::Event &event);
+  void handleEvent(const sf::Event &event);
+  [[nodiscard]] const Body *selectedBody() const;
   void update(sf::RenderWindow &window);
 
 private:
@@ -23,9 +25,14 @@ private:
   Camera camera;
   std::optional<Vec2> drag_start;
   std::optional<Vec2> pan_anchor;
+  bool left_shift = false;
+  bool right_shift = false;
+  std::optional<std::size_t> selected_index;
   std::vector<sf::Vertex> body_vertices;
 
+  void selectBodyAt(Vec2 cursor);
   void drawBodies(sf::RenderWindow &window);
+  void drawSelection(sf::RenderWindow &window, const Body &body) const;
   void drawSpawnPreview(sf::RenderWindow &window) const;
 };
 
