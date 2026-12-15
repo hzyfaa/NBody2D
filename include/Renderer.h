@@ -14,6 +14,7 @@ public:
   {
   }
 
+  void resetCamera();
   void handleMouseEvent(const sf::Event &event);
   void update(sf::RenderWindow &window);
 

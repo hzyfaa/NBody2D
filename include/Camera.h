@@ -11,6 +11,7 @@ public:
   [[nodiscard]] float scale() const { return pixels_per_unit; }
   [[nodiscard]] Vec2 worldToScreen(Vec2 world_pos) const;
   [[nodiscard]] Vec2 screenToWorld(Vec2 screen_pos) const;
+  void reset();
   void panTo(Vec2 world_anchor, Vec2 cursor);
   void zoomAt(Vec2 cursor, float delta);
 

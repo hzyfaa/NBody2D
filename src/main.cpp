@@ -39,6 +39,8 @@ int main()
         }
         else if (event.key.code == sf::Keyboard::Period)
           scheduler.requestStep();
+        else if (event.key.code == sf::Keyboard::R)
+          renderer.resetCamera();
       }
       renderer.handleMouseEvent(event);
     }
