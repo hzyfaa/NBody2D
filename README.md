@@ -44,6 +44,7 @@ Interactive 2D N-body simulation built using C++ and SFML
 ## Usage
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
-- Scroll up or down to zoom around the cursor (¼× to 16×). Zoom works while paused.
-- Hold the left mouse button and drag to preview a launch. The starting point stays fixed in the simulation if you zoom during the drag.
-- Release to spawn the body. The drag vector in world coordinates sets its velocity.
+- Scroll up or down to zoom around the cursor (¼× to 16×).
+- Drag with the right mouse button to move the scene with the cursor. Pan and zoom both work while paused.
+- Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you pan or zoom during the drag.
+- Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.

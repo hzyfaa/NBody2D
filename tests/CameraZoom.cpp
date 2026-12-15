@@ -80,6 +80,24 @@ void checkLimits()
   check(camera.scale() == 0.5f, "zoom back from minimum");
 }
 
+void checkPan(float ticks, float scale)
+{
+  Camera camera({700, 700});
+  const Vec2 center{350, 350};
+  const Vec2 start{170, 260};
+  const Vec2 end{250, 212};
+  camera.zoomAt(center, ticks);
+  const Vec2 anchor = camera.screenToWorld(start);
+  camera.panTo(anchor, end);
+  check(camera.scale() == scale, "pan preserves zoom");
+  checkPoint(camera.worldToScreen(anchor), end, "grab follows cursor");
+  checkPoint(camera.worldToScreen({}), {430, 302}, "pan right and up");
+  checkPoint(camera.screenToWorld(center), Vec2(-80, -48) / scale,
+             "pan distance in world units");
+  camera.panTo(anchor, start);
+  checkPoint(camera.worldToScreen({}), center, "pan left and down");
+}
+
 void checkDrag()
 {
   Simulation simulation{.bodies = {}};
@@ -108,12 +126,64 @@ void checkDrag()
   checkPoint(body.position, {-130, 170}, "press position");
   checkPoint(body.velocity, {60, -40}, "release velocity");
 }
+
+void checkPanDrag()
+{
+  Simulation simulation{.bodies = {}};
+  Renderer renderer({700, 700}, simulation);
+  sf::Event event{};
+  const auto button =
+      [&](sf::Event::EventType type, sf::Mouse::Button which, int x, int y)
+  {
+    event.type = type;
+    event.mouseButton = {which, x, y};
+    renderer.handleMouseEvent(event);
+  };
+  const auto move = [&](int x, int y)
+  {
+    event.type = sf::Event::MouseMoved;
+    event.mouseMove = {x, y};
+    renderer.handleMouseEvent(event);
+  };
+
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Left, 310, 290);
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Right, 330, 310);
+  move(410, 270);
+  event.type = sf::Event::MouseWheelScrolled;
+  event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 410, 270};
+  renderer.handleMouseEvent(event);
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Right, 380, 320);
+  move(460, 360);
+  check(simulation.bodies.empty(), "pan does not spawn");
+
+  // The launch point now projects to (340, 280) at two pixels per unit.
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Left, 460, 360);
+  check(simulation.bodies.size() == 1, "one spawn across pan and zoom");
+  checkPoint(simulation.bodies[0].position, {-40, 60}, "fixed launch point");
+  checkPoint(simulation.bodies[0].velocity, {60, -40}, "panned velocity");
+
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Right, 340, 280);
+  move(300, 300);
+  event.type = sf::Event::LostFocus;
+  renderer.handleMouseEvent(event);
+  move(100, 120);
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Right, 100, 120);
+  button(sf::Event::MouseButtonPressed, sf::Mouse::Left, 300, 300);
+  button(sf::Event::MouseButtonReleased, sf::Mouse::Left, 300, 300);
+  check(simulation.bodies.size() == 2, "spawn after focus loss");
+  checkPoint(simulation.bodies[1].position, {-40, 60}, "focus loss ends pan");
+}
 } // namespace
 
 int main()
 {
   checkConversions();
   checkLimits();
+  checkPan(-8, 0.25f);
+  checkPan(0, 1);
+  checkPan(4, 2);
+  checkPan(16, 16);
   checkDrag();
+  checkPanDrag();
   return EXIT_SUCCESS;
 }

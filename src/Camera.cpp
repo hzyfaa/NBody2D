@@ -15,6 +15,11 @@ Vec2 Camera::screenToWorld(Vec2 screen_pos) const
   return world_center + Vec2(offset.x, -offset.y) / pixels_per_unit;
 }
 
+void Camera::panTo(Vec2 world_anchor, Vec2 cursor)
+{
+  world_center += world_anchor - screenToWorld(cursor);
+}
+
 void Camera::zoomAt(Vec2 cursor, float delta)
 {
   if (!std::isfinite(delta) || delta == 0.0f)
@@ -28,5 +33,5 @@ void Camera::zoomAt(Vec2 cursor, float delta)
 
   const Vec2 anchor = screenToWorld(cursor);
   pixels_per_unit = next_scale;
-  world_center += anchor - screenToWorld(cursor);
+  panTo(anchor, cursor);
 }
