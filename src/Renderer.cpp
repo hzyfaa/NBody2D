@@ -1,25 +1,50 @@
 #include "Renderer.h"
 
-void Renderer::update() const
+#include <cstddef>
+#include <vector>
+
+namespace
+{
+std::vector<sf::Vector2f> makeCircleStrip()
+{
+  const sf::CircleShape circle(1.0f);
+  const std::size_t count = circle.getPointCount();
+  std::vector<sf::Vector2f> strip;
+  strip.reserve(count + 2);
+
+  // Alternate sides of the rim. Repeated ends make the joins zero-area.
+  strip.push_back(circle.getPoint(0));
+  for (std::size_t i = 0; i < count; ++i)
+    strip.push_back(circle.getPoint(i % 2 == 0 ? i / 2 : count - 1 - i / 2));
+  strip.push_back(strip.back());
+  return strip;
+}
+} // namespace
+
+void Renderer::update()
 {
   drawBodies();
   if (is_dragging)
     handleBodySpawn();
 }
 
-void Renderer::drawBodies() const
+void Renderer::drawBodies()
 {
+  static const auto strip = makeCircleStrip();
+  body_vertices.resize(simulation.bodies.size() * strip.size());
+  auto vertex = body_vertices.begin();
   for (const auto &body : simulation.bodies)
   {
-    const Vec2 body_position = worldToScreen(body.position);
-
-    sf::CircleShape shape(body.radius * scale);
-    shape.setOrigin(body.radius * scale, body.radius * scale);
-    shape.setPosition(body_position.x, body_position.y);
-    shape.setFillColor(sf::Color::White);
-
-    window.draw(shape);
+    const Vec2 center = worldToScreen(body.position);
+    const float radius = body.radius * scale;
+    const sf::Vector2f origin(center.x - radius, center.y - radius);
+    for (const auto &point : strip)
+    {
+      vertex->position = origin + point * radius;
+      ++vertex;
+    }
   }
+  window.draw(body_vertices.data(), body_vertices.size(), sf::TriangleStrip);
 }
 
 void Renderer::handleBodySpawn() const
