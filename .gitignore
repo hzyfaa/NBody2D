@@ -31,4 +31,5 @@
 *.out
 *.app
 
-.clang-format
+# CLion project settings
+/.idea/

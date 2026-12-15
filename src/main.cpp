@@ -15,6 +15,7 @@ int main()
                           sf::Style::Titlebar | sf::Style::Close);
 
   window.setFramerateLimit(fps);
+  window.setKeyRepeatEnabled(false);
 
   Simulation simulation;
   Renderer renderer(window, simulation);
@@ -28,6 +29,17 @@ int main()
     {
       if (event.type == sf::Event::Closed)
         return 0;
+      if (event.type == sf::Event::KeyPressed)
+      {
+        if (event.key.code == sf::Keyboard::Space)
+        {
+          scheduler.togglePause();
+          window.setTitle(scheduler.isPaused() ? "N-Body Simulation (Paused)"
+                                               : "N-Body Simulation");
+        }
+        else if (event.key.code == sf::Keyboard::Period)
+          scheduler.requestStep();
+      }
       if (event.type == sf::Event::MouseButtonPressed)
       {
         if (event.mouseButton.button == sf::Mouse::Left)
