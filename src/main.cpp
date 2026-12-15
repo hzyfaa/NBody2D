@@ -42,7 +42,7 @@ int main()
         else if (event.key.code == sf::Keyboard::R)
           renderer.resetCamera();
       }
-      renderer.handleMouseEvent(event);
+      renderer.handleEvent(event);
     }
 
     scheduler.advance([&] { simulation.update(); });

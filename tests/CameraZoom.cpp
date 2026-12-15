@@ -111,22 +111,22 @@ void checkDrag()
   sf::Event event{};
   event.type = sf::Event::MouseWheelScrolled;
   event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 250, 200};
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   event.type = sf::Event::MouseButtonPressed;
   event.mouseButton = {sf::Mouse::Left, 190, 160};
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   event.type = sf::Event::MouseWheelScrolled;
   event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 300, 220};
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   event.mouseWheelScroll = {sf::Mouse::HorizontalWheel, 4, 100, 100};
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   check(simulation.bodies.empty(), "no spawn before release");
 
   // The original press now projects to (80, 100) at four pixels per unit.
   event.type = sf::Event::MouseButtonReleased;
   event.mouseButton = {sf::Mouse::Left, 320, 260};
-  renderer.handleMouseEvent(event);
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
+  renderer.handleEvent(event);
   check(simulation.bodies.size() == 1, "one spawn per drag");
   const Body &body = simulation.bodies.front();
   checkPoint(body.position, {-130, 170}, "press position");
@@ -143,13 +143,13 @@ void checkPanDrag()
   {
     event.type = type;
     event.mouseButton = {which, x, y};
-    renderer.handleMouseEvent(event);
+    renderer.handleEvent(event);
   };
   const auto move = [&](int x, int y)
   {
     event.type = sf::Event::MouseMoved;
     event.mouseMove = {x, y};
-    renderer.handleMouseEvent(event);
+    renderer.handleEvent(event);
   };
 
   button(sf::Event::MouseButtonPressed, sf::Mouse::Left, 310, 290);
@@ -157,7 +157,7 @@ void checkPanDrag()
   move(410, 270);
   event.type = sf::Event::MouseWheelScrolled;
   event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 410, 270};
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   button(sf::Event::MouseButtonReleased, sf::Mouse::Right, 380, 320);
   move(460, 360);
   check(simulation.bodies.empty(), "pan does not spawn");
@@ -171,7 +171,7 @@ void checkPanDrag()
   button(sf::Event::MouseButtonPressed, sf::Mouse::Right, 340, 280);
   move(300, 300);
   event.type = sf::Event::LostFocus;
-  renderer.handleMouseEvent(event);
+  renderer.handleEvent(event);
   move(100, 120);
   button(sf::Event::MouseButtonReleased, sf::Mouse::Right, 100, 120);
   button(sf::Event::MouseButtonPressed, sf::Mouse::Left, 300, 300);
