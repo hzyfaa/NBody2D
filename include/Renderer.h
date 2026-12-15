@@ -2,6 +2,7 @@
 #define RENDERER_H
 #include "Simulation.h"
 #include <SFML/Graphics.hpp>
+#include <vector>
 
 class Renderer
 {
@@ -20,9 +21,9 @@ public:
   bool is_dragging = false;
   Vec2 drag_start;
 
-  void update() const;
+  void update();
 
-  void drawBodies() const;
+  void drawBodies();
 
   void handleBodySpawn() const;
 
@@ -35,6 +36,9 @@ public:
 
   [[nodiscard]] Vec2 worldToScreen(const Vec2 &world_pos) const;
   [[nodiscard]] Vec2 screenToWorld(const Vec2 &screen_pos) const;
+
+private:
+  std::vector<sf::Vertex> body_vertices;
 };
 
 #endif
