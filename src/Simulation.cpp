@@ -120,6 +120,12 @@ bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
     {
       auto &a = state[contact.i];
       auto &b = state[contact.j];
+
+      // Adding zero can change the sign of a zero velocity component.
+      if (contact.change == 0.0 && a.vx != 0.0 && a.vy != 0.0 && b.vx != 0.0 &&
+          b.vy != 0.0)
+        continue;
+
       const double x = contact.change * contact.normal.x;
       const double y = contact.change * contact.normal.y;
       a.vx -= x * a.inverse_mass;
