@@ -210,6 +210,54 @@ void checkCenterSelection()
   check(renderer.selectedBody() == &simulation.bodies[0], "reset after F");
 }
 
+void checkClearSelection(bool paused)
+{
+  Simulation simulation{.bodies = {Body({40, 32}, {600, 0})}};
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  if (paused)
+    scheduler.togglePause();
+
+  sf::Event event{};
+  event.type = sf::Event::MouseWheelScrolled;
+  event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 350, 350};
+  renderer.handleEvent(event);
+  selectAt(renderer, 430, 286);
+  check(renderer.selectedBody(), "pick before Escape");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  event.type = sf::Event::MouseMoved;
+  event.mouseMove = {140, 80};
+  renderer.handleEvent(event);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::Escape);
+  check(!renderer.selectedBody(), "Escape clears selection during pan");
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::F);
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::F);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 180, 60);
+  ManualClock::current += std::chrono::milliseconds(17);
+  scheduler.advance([&] { simulation.update(); });
+  check(!renderer.selectedBody(), "still clear after F and next frame");
+
+  // At 2x the pan adds (80, -40) pixels and a running step adds (20, 0).
+  selectAt(renderer, paused ? 510 : 530, 246);
+  check(renderer.selectedBody(), "reselect after uninterrupted pan");
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::Escape);
+  check(renderer.selectedBody(), "Escape release keeps new selection");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 450, 350);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::Escape);
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::Escape);
+  check(!renderer.selectedBody(), "Escape clears selection during launch");
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::Escape);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::F);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 490, 410);
+  check(!renderer.selectedBody(), "still clear after launch");
+  check(simulation.bodies.size() == 2, "one launch across Escape");
+  check(simulation.bodies[1].position == Vec2(10, -20) &&
+            simulation.bodies[1].velocity == Vec2(20, -30),
+        "Escape and F preserve launch point, camera and zoom");
+}
+
 void checkHits()
 {
   Simulation simulation{.bodies = {Body(1, 10, {}, {}), Body({12, 0}, {}),
@@ -259,6 +307,8 @@ int main()
   checkCamera(false);
   checkCamera(true);
   checkCenterSelection();
+  checkClearSelection(false);
+  checkClearSelection(true);
   checkHits();
   checkGestures();
   return EXIT_SUCCESS;

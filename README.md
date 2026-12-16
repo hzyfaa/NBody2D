@@ -44,7 +44,8 @@ Interactive 2D N-body simulation built using C++ and SFML
 ## Usage
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
-- Hold **Shift** and left-click a body to select it. A cyan ring follows the body. Shift-click empty space to clear the selection. Both work while paused.
+- Hold **Shift** and left-click a body to select it. A cyan ring follows the body.
+- Press **Escape** or Shift-click empty space to clear the selection. **Escape** leaves the camera and any pan or launch drag unchanged. You can select and clear while paused.
 - The read-only panel shows the selected body's mass, radius, position (x, y) and velocity (x, y) in simulation units. While paused, the values stay fixed through camera changes and update on each single step.
 - Scroll up or down to zoom around the cursor (¼× to 16×).
 - Drag with the right mouse button to move the scene with the cursor.
