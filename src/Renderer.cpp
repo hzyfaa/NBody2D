@@ -37,6 +37,7 @@ void Renderer::handleEvent(const sf::Event &event)
   {
     left_shift = right_shift = false;
     pan_anchor.reset();
+    drag_start.reset();
     return;
   }
 
