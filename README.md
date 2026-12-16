@@ -53,3 +53,4 @@ Interactive 2D N-body simulation built using C++ and SFML
 - Press **R** to end a pan and return to the origin at 1× zoom. All camera controls work while paused.
 - Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
 - Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.
+- Losing window focus cancels a pending launch and ends any pan. Your selection, camera position and zoom stay unchanged.

@@ -258,6 +258,47 @@ void checkClearSelection(bool paused)
         "Escape and F preserve launch point, camera and zoom");
 }
 
+void checkFocusLoss(bool paused)
+{
+  Simulation simulation{.bodies = {Body({}, {60, 0})}};
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  if (paused)
+    scheduler.togglePause();
+
+  selectAt(renderer, 350, 350);
+  sf::Event event{};
+  event.type = sf::Event::MouseWheelScrolled;
+  event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 350, 350};
+  renderer.handleEvent(event);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 100, 100);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  event.type = sf::Event::MouseMoved;
+  event.mouseMove = {180, 60};
+  renderer.handleEvent(event);
+
+  event.type = sf::Event::LostFocus;
+  renderer.handleEvent(event);
+  ManualClock::current += std::chrono::milliseconds(17);
+  scheduler.advance([&] { simulation.update(); });
+  event.type = sf::Event::GainedFocus;
+  renderer.handleEvent(event);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 200, 80);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 200, 80);
+  check(simulation.bodies.size() == 1, "no launch on release after refocus");
+  check(renderer.selectedBody() == &simulation.bodies[0], "kept selection");
+  check(renderer.selectedBody()->position == Vec2(paused ? 0 : 1, 0),
+        "selected body motion across focus loss");
+
+  // The origin is still at (430, 310) at two pixels per unit.
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 450, 350);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 490, 410);
+  check(simulation.bodies.size() == 2, "fresh launch after refocus");
+  check(simulation.bodies[1].position == Vec2(10, -20) &&
+            simulation.bodies[1].velocity == Vec2(20, -30),
+        "focus loss preserves camera position and zoom");
+}
+
 void checkHits()
 {
   Simulation simulation{.bodies = {Body(1, 10, {}, {}), Body({12, 0}, {}),
@@ -309,6 +350,8 @@ int main()
   checkCenterSelection();
   checkClearSelection(false);
   checkClearSelection(true);
+  checkFocusLoss(false);
+  checkFocusLoss(true);
   checkHits();
   checkGestures();
   return EXIT_SUCCESS;
