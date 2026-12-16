@@ -5,6 +5,7 @@
 #include <SFML/Graphics.hpp>
 #include <cstddef>
 #include <optional>
+#include <string>
 #include <vector>
 
 class Renderer
@@ -18,6 +19,7 @@ public:
   void resetCamera();
   void handleEvent(const sf::Event &event);
   [[nodiscard]] const Body *selectedBody() const;
+  [[nodiscard]] static std::string formatBodyValues(const Body &body);
   void update(sf::RenderWindow &window);
 
 private:

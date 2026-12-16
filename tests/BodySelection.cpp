@@ -1,8 +1,10 @@
 #include "FixedStepScheduler.h"
 #include "Renderer.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 namespace
 {
@@ -38,6 +40,64 @@ void selectAt(Renderer &renderer, int x, int y)
   button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, x, y);
   key(renderer, sf::Event::KeyReleased, sf::Keyboard::LShift);
   button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, x, y);
+}
+
+struct ManualClock
+{
+  using time_point =
+      std::chrono::time_point<ManualClock, std::chrono::nanoseconds>;
+  static inline time_point current{};
+  static time_point now() { return current; }
+};
+
+void checkReadout()
+{
+  Simulation simulation{.bodies = {Body(123.5f, 2.25f, {8, -10}, {-60, 120})}};
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  const auto frame = [&]
+  {
+    ManualClock::current += std::chrono::milliseconds(17);
+    scheduler.advance([&] { simulation.update(); });
+  };
+  const auto values = [&]
+  {
+    const Body *body = renderer.selectedBody();
+    return body ? Renderer::formatBodyValues(*body) : std::string{};
+  };
+
+  check(values().empty(), "no initial readout");
+  selectAt(renderer, 358, 360);
+  const auto initial = values();
+  check(initial == "123.5\n2.25\n(8, -10)\n(-60, 120)", "selected values");
+  scheduler.togglePause();
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 200, 150);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 80, 100);
+  sf::Event zoom{};
+  zoom.type = sf::Event::MouseWheelScrolled;
+  zoom.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 350, 350};
+  renderer.handleEvent(zoom);
+  frame();
+  check(values() == initial, "paused world values after pan and zoom");
+  renderer.resetCamera();
+  scheduler.requestStep();
+  frame();
+  const auto stepped = values();
+  check(stepped == "123.5\n2.25\n(7, -8)\n(-60, 120)", "stepped values");
+  frame();
+  check(values() == stepped, "stable after single step");
+  scheduler.togglePause();
+  frame();
+  const auto resumed = values();
+  check(resumed == "123.5\n2.25\n(6, -6)\n(-60, 120)", "resumed values");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 20, 20);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 40, 60);
+  check(values() == resumed, "readout kept after spawn");
+  selectAt(renderer, 20, 20);
+  check(values() == "1\n1\n(-330, 330)\n(20, -40)", "new selection values");
+  selectAt(renderer, 0, 0);
+  check(values().empty(), "cleared readout");
 }
 
 void checkCamera(bool paused)
@@ -145,6 +205,7 @@ void checkGestures()
 
 int main()
 {
+  checkReadout();
   checkCamera(false);
   checkCamera(true);
   checkHits();
