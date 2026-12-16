@@ -196,6 +196,23 @@ bool checkOrders(const char *name, const std::vector<Body> &initial,
   return true;
 }
 
+bool checkSignedZero()
+{
+  // The separating outer contacts add opposite signed zeros.
+  Simulation sim{
+      .bodies = {Body({-2.25f, 0}, {-2, -0.0f}), Body({-0.75f, 0}, {1, 1}),
+                 Body({0.75f, 0}, {-1, 1}), Body({2.25f, 0}, {2, -0.0f})},
+      .response_coefficient = 0.0f};
+  sim.handleCollisions();
+  const float left = sim.bodies.front().velocity.y;
+  const float right = sim.bodies.back().velocity.y;
+  if (left == 0.0f && !std::signbit(left) && right == 0.0f &&
+      std::signbit(right))
+    return true;
+  std::fprintf(stderr, "Unexpected signed zeros in separating contacts\n");
+  return false;
+}
+
 bool checkIndependentImpact()
 {
   // The extreme mass ratio exhausts the sweep budget in the left cluster.
@@ -276,6 +293,7 @@ int main()
                         {Body({}, {}), Body({1.8f, 0.0f}, {-2.0f, 0.0f}),
                          Body({0.5f, 1.7f}, {0.0f, -0.1f})},
                         {{-1.9f, 0.0f}, {-0.1f, 0.0f}, {0.0f, -0.1f}});
+  passed &= checkSignedZero();
   passed &= checkIndependentImpact();
   return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }
