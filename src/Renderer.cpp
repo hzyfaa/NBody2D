@@ -48,6 +48,14 @@ void Renderer::handleEvent(const sf::Event &event)
       left_shift = pressed;
     else if (event.key.code == sf::Keyboard::RShift)
       right_shift = pressed;
+    else if (pressed && event.key.code == sf::Keyboard::F)
+    {
+      if (const Body *body = selectedBody())
+      {
+        pan_anchor.reset();
+        camera.centerOn(body->position);
+      }
+    }
     return;
   }
 

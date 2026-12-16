@@ -12,6 +12,7 @@ public:
   [[nodiscard]] Vec2 worldToScreen(Vec2 world_pos) const;
   [[nodiscard]] Vec2 screenToWorld(Vec2 screen_pos) const;
   void reset();
+  void centerOn(Vec2 world_pos) { world_center = world_pos; }
   void panTo(Vec2 world_anchor, Vec2 cursor);
   void zoomAt(Vec2 cursor, float delta);
 

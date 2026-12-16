@@ -48,6 +48,7 @@ Interactive 2D N-body simulation built using C++ and SFML
 - The read-only panel shows the selected body's mass, radius, position (x, y) and velocity (x, y) in simulation units. While paused, the values stay fixed through camera changes and update on each single step.
 - Scroll up or down to zoom around the cursor (¼× to 16×).
 - Drag with the right mouse button to move the scene with the cursor.
+- Press **F** to end a pan and center the selected body once at the current zoom, even if it's offscreen. Without a selection, **F** does nothing.
 - Press **R** to end a pan and return to the origin at 1× zoom. All camera controls work while paused.
-- Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you pan, zoom or reset the camera during the drag.
+- Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
 - Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.
