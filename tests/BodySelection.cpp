@@ -160,6 +160,56 @@ void checkCamera(bool paused)
   check(renderer.selectedBody() == &simulation.bodies[0], "pick after motion");
 }
 
+void checkCenterSelection()
+{
+  Simulation simulation{.bodies = {Body({40, 32}, {600, 0})}};
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  scheduler.togglePause();
+  sf::Event event{};
+  event.type = sf::Event::MouseWheelScrolled;
+  event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 350, 350};
+  renderer.handleEvent(event);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::F);
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::F);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 140, 80);
+  selectAt(renderer, 470, 266);
+  check(renderer.selectedBody(), "F without selection preserves pan and zoom");
+
+  // Pan the selection offscreen and center it before releasing the mouse.
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  event.type = sf::Event::MouseMoved;
+  event.mouseMove = {500, 100};
+  renderer.handleEvent(event);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::F);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 550, 110);
+  scheduler.advance([&] { simulation.update(); });
+  check(renderer.selectedBody() == &simulation.bodies[0], "F keeps selection");
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody(), "F centers offscreen body and ends pan");
+
+  scheduler.requestStep();
+  scheduler.advance([&] { simulation.update(); });
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::F);
+  scheduler.togglePause();
+  ManualClock::current += std::chrono::milliseconds(17);
+  scheduler.advance([&] { simulation.update(); });
+  selectAt(renderer, 390, 350);
+  check(renderer.selectedBody(), "no following after step and resume at 2x");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 350, 350);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::F);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 390, 410);
+  check(simulation.bodies.size() == 2, "one launch across F");
+  check(simulation.bodies[1].position == Vec2(40, 32) &&
+            simulation.bodies[1].velocity == Vec2(40, -30),
+        "launch uses original start and newly centered view");
+  renderer.resetCamera();
+  selectAt(renderer, 410, 318);
+  check(renderer.selectedBody() == &simulation.bodies[0], "reset after F");
+}
+
 void checkHits()
 {
   Simulation simulation{.bodies = {Body(1, 10, {}, {}), Body({12, 0}, {}),
@@ -208,6 +258,7 @@ int main()
   checkReadout();
   checkCamera(false);
   checkCamera(true);
+  checkCenterSelection();
   checkHits();
   checkGestures();
   return EXIT_SUCCESS;
