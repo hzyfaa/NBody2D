@@ -19,6 +19,14 @@ FetchContent_Declare(SFML
 )
 FetchContent_MakeAvailable(SFML)
 
+# Embed Thatcher Ulrich's public-domain Tuffy font from the SFML examples.
+set(font_path "${sfml_SOURCE_DIR}/examples/tennis/resources/tuffy.ttf")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${font_path}")
+file(READ "${font_path}" font_bytes HEX)
+string(REGEX REPLACE "(..)" "0x\\1," font_bytes "${font_bytes}")
+file(CONFIGURE OUTPUT generated/BodyInfoFont.h
+     CONTENT "constexpr unsigned char body_info_font[] = {@font_bytes@};\n")
+
 # Grab all source files
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
@@ -26,7 +34,9 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_executable(NBody ${SOURCES})
 
 # Include the header files
-target_include_directories(NBody PRIVATE include)
+target_include_directories(NBody PRIVATE
+  include "${CMAKE_CURRENT_BINARY_DIR}/generated"
+)
 
 # Link SFML
 target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
@@ -56,7 +66,9 @@ if(BUILD_TESTING)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp src/Renderer.cpp)
-    target_include_directories(${test_name} PRIVATE include)
+    target_include_directories(${test_name} PRIVATE
+      include "${CMAKE_CURRENT_BINARY_DIR}/generated"
+    )
     target_link_libraries(${test_name} PRIVATE sfml-graphics sfml-window sfml-system)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)

@@ -1,7 +1,10 @@
 #include "Renderer.h"
 
+#include "BodyInfoFont.h"
 #include <algorithm>
 #include <cstddef>
+#include <format>
+#include <string>
 #include <vector>
 
 namespace
@@ -134,6 +137,13 @@ const Body *Renderer::selectedBody() const
   return &simulation.bodies[*selected_index];
 }
 
+std::string Renderer::formatBodyValues(const Body &body)
+{
+  return std::format("{:.7g}\n{:.7g}\n({:.6g}, {:.6g})\n({:.6g}, {:.6g})",
+                     body.mass, body.radius, body.position.x, body.position.y,
+                     body.velocity.x, body.velocity.y);
+}
+
 void Renderer::update(sf::RenderWindow &window)
 {
   drawBodies(window);
@@ -173,6 +183,29 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   ring.setOutlineColor(sf::Color::Cyan);
   ring.setOutlineThickness(2.0f);
   window.draw(ring);
+
+  static sf::Font font;
+  static const bool loaded =
+      font.loadFromMemory(body_info_font, sizeof(body_info_font));
+  if (!loaded)
+    return;
+
+  constexpr unsigned size = 22;
+  constexpr float margin = 12.0f;
+  sf::RectangleShape panel({420.0f, 132.0f});
+  panel.setPosition(margin, margin);
+  panel.setFillColor(sf::Color(13, 23, 34, 225));
+  if (panel.getGlobalBounds().intersects(ring.getGlobalBounds()))
+    panel.setPosition(margin, window.getSize().y - panel.getSize().y - margin);
+
+  sf::Text labels("Mass\nRadius\nPosition\nVelocity", font, size);
+  labels.setFillColor(sf::Color(146, 215, 235));
+  labels.setPosition(panel.getPosition() + sf::Vector2f(14, 6));
+  sf::Text values(formatBodyValues(body), font, size);
+  values.setPosition(labels.getPosition() + sf::Vector2f(100, 0));
+  window.draw(panel);
+  window.draw(labels);
+  window.draw(values);
 }
 
 void Renderer::drawSpawnPreview(sf::RenderWindow &window) const
