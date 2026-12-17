@@ -85,6 +85,67 @@ struct Contact
   double change = 0.0;
 };
 
+// Resolve the remaining closing speeds of two contacts sharing a body.
+bool finishTwoContacts(std::vector<ContactBody> &state, const Contact &a,
+                       const Contact &b, double tolerance)
+{
+  const auto shared = (a.i == b.i || a.i == b.j) ? a.i : a.j;
+  if (shared != b.i && shared != b.j)
+    return false;
+
+  auto &center = state[shared];
+  auto &left = state[shared == a.i ? a.j : a.i];
+  auto &right = state[shared == b.i ? b.j : b.i];
+
+  // Both normals point out from the shared body.
+  const Vec2 n = shared == a.i ? a.normal : a.normal * -1.0f;
+  const Vec2 m = shared == b.i ? b.normal : b.normal * -1.0f;
+  const double x = n.x, y = n.y, u = m.x, v = m.y;
+  const double h = center.inverse_mass;
+  const double p = left.inverse_mass, q = right.inverse_mass;
+  const double nn = x * x + y * y, mm = u * u + v * v;
+  const double coupling = h * (x * u + y * v);
+  const double cross = x * v - y * u;
+
+  // Expand the determinant to avoid cancellation for nearly opposite normals.
+  const double det = nn * mm * (p * q + h * (p + q)) + h * h * cross * cross;
+  if (!(det > 0.0))
+    return false;
+
+  // The diagonal terms are (h+p)*nn and (h+q)*mm. Only the shared
+  // body couples the two changes in normal speed.
+  const double first = (center.vx - left.vx) * x + (center.vy - left.vy) * y;
+  const double second = (center.vx - right.vx) * u + (center.vy - right.vy) * v;
+  const double da = ((h + q) * mm * first - coupling * second) / det;
+  const double db = ((h + p) * nn * second - coupling * first) / det;
+  if (!(da >= 0.0 && db >= 0.0))
+    return false;
+
+  const double lx = left.vx + p * da * x, ly = left.vy + p * da * y;
+  const double rx = right.vx + q * db * u, ry = right.vy + q * db * v;
+
+  // Expand da*n + db*m to avoid subtracting large, nearly equal impulses.
+  const double net_x = q * mm * first * x + p * nn * second * u +
+                       h * cross * (first * v - second * y);
+  const double net_y = q * mm * first * y + p * nn * second * v +
+                       h * cross * (second * x - first * u);
+  const double cx = center.vx - h * net_x / det;
+  const double cy = center.vy - h * net_y / det;
+
+  // Keep the capped velocities unless both loaded contacts meet tolerance.
+  if (!(std::abs((cx - lx) * x + (cy - ly) * y) <= tolerance &&
+        std::abs((cx - rx) * u + (cy - ry) * v) <= tolerance))
+    return false;
+
+  left.vx = lx;
+  left.vy = ly;
+  right.vx = rx;
+  right.vy = ry;
+  center.vx = cx;
+  center.vy = cy;
+  return true;
+}
+
 // Project onto non-closing velocities with nonnegative accumulated impulses.
 bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
 {
@@ -113,7 +174,8 @@ bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
     if (residual <= tolerance)
       return true;
     if (sweep == max_sweeps)
-      return false;
+      return contacts.size() == 2 &&
+             finishTwoContacts(state, contacts[0], contacts[1], tolerance);
 
     // Every contact above reads the same velocity snapshot.
     for (const Contact &contact : contacts)
@@ -225,7 +287,7 @@ void solveCluster(std::size_t start, std::vector<ContactBody> &state,
     return;
   }
 
-  // At the sweep limit keep the dissipative compression without rebound.
+  // Keep the last compressed velocities without rebound on failure.
   if (compress(state, contacts) && restitution != 0.0f)
   {
     for (const auto i : cluster)
