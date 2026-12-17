@@ -215,10 +215,11 @@ bool checkSignedZero()
 
 bool checkIndependentImpact()
 {
-  // The extreme mass ratio exhausts the sweep budget in the left cluster.
+  // A four-body trap still exhausts the sweep budget in the left cluster.
   Simulation simulation{
-      .bodies = {Body(1e6f, 1.0f, {-1.5f, 0.0f}, {1.0f, 0.0f}), Body({}, {}),
-                 Body(1e6f, 1.0f, {1.5f, 0.0f}, {-1.0f, 0.0f}),
+      .bodies = {Body(1e6f, 1.0f, {-2.25f, 0.0f}, {1.0f, 0.0f}),
+                 Body({-0.75f, 0.0f}, {}), Body({0.75f, 0.0f}, {}),
+                 Body(1e6f, 1.0f, {2.25f, 0.0f}, {-1.0f, 0.0f}),
                  Body(3.0f, 1.0f, {10.0f, 0.0f}, {1.0f, 2.0f}),
                  Body({11.0f, 0.0f}, {-1.0f, 0.0f})}};
   const Totals before = measure(simulation.bodies);
@@ -231,12 +232,12 @@ bool checkIndependentImpact()
   if (after.energy <= before.energy &&
       std::hypot(after.px - before.px, after.py - before.py) <= tolerance &&
       contacts.closing_speed < 1.0f &&
-      bodies[1].position.magnitude() <= tolerance &&
-      bodies[1].velocity.magnitude() <= tolerance &&
-      (bodies[0].position + bodies[2].position).magnitude() <= tolerance &&
-      (bodies[0].velocity + bodies[2].velocity).magnitude() <= tolerance &&
-      (bodies[3].velocity - Vec2{0.05f, 2.0f}).magnitude() <= tolerance &&
-      (bodies[4].velocity - Vec2{1.85f, 0.0f}).magnitude() <= tolerance)
+      (bodies[1].position + bodies[2].position).magnitude() <= tolerance &&
+      (bodies[1].velocity + bodies[2].velocity).magnitude() <= tolerance &&
+      (bodies[0].position + bodies[3].position).magnitude() <= tolerance &&
+      (bodies[0].velocity + bodies[3].velocity).magnitude() <= tolerance &&
+      (bodies[4].velocity - Vec2{0.05f, 2.0f}).magnitude() <= tolerance &&
+      (bodies[5].velocity - Vec2{1.85f, 0.0f}).magnitude() <= tolerance)
     return true;
   std::fprintf(stderr, "Incorrect response in disconnected clusters\n");
   return false;
@@ -251,6 +252,20 @@ int main()
   bool passed = checkOrders("symmetric impact", line, rebound);
   line.front().mass = line.back().mass = 10.0f;
   passed &= checkOrders("trapped center", line, rebound);
+
+  line.front().mass = line.back().mass = 1e6f;
+  // A deeper overlap keeps the heavy bodies' position shifts above half an ulp.
+  line.front().position.x = -1.25f;
+  line.back().position.x = 1.25f;
+  passed &= checkOrders("extreme trap", line, rebound);
+  passed &= checkOrders("inelastic trap", line, std::vector<Vec2>(3), 0.0f);
+
+  // Impulses (-128, 0) and (128, 1) bring all three bodies to rest.
+  passed &=
+      checkOrders("oblique trap",
+                  {Body(128, 1, {-1.5f, 0}, {1, 0}), Body({}, {0, 1}),
+                   Body(256, 1, {1.5f, 1.5f / 128}, {-0.5f, -1.0f / 256})},
+                  {{-0.5f, 0}, {0, -0.5f}, {0.25f, 1.0f / 512}}, 0.5f);
 
   // All ten pairs overlap, with nonzero momentum on both axes.
   std::vector<Body> cluster = {Body({-0.6f, -0.6f}, {1.0f, 1.0f}),
