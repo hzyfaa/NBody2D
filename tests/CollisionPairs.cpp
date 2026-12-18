@@ -14,9 +14,9 @@ namespace
 {
 using Pair = std::pair<std::size_t, std::size_t>;
 
-void check(const char *name, const std::vector<Body> &bodies)
+std::size_t check(const char *name, const std::vector<Body> &bodies)
 {
-  std::vector<Pair> expected, actual;
+  std::vector<Pair> expected, actual, candidates;
   const auto overlaps = [&](std::size_t i, std::size_t j)
   {
     const Vec2 delta = bodies[j].position - bodies[i].position;
@@ -34,11 +34,18 @@ void check(const char *name, const std::vector<Body> &bodies)
       std::fprintf(stderr, "%s: invalid pair (%zu, %zu)\n", name, i, j);
       std::exit(EXIT_FAILURE);
     }
+    candidates.emplace_back(i, j);
     if (overlaps(i, j))
       actual.emplace_back(i, j);
   };
   CollisionPairs::allPairs(bodies, reference);
   CollisionPairs::sweep(bodies, candidate);
+  std::ranges::sort(candidates);
+  if (std::ranges::adjacent_find(candidates) != candidates.end())
+  {
+    std::fprintf(stderr, "%s: duplicate candidate\n", name);
+    std::exit(EXIT_FAILURE);
+  }
   std::ranges::sort(actual);
   if (actual != expected)
   {
@@ -46,6 +53,48 @@ void check(const char *name, const std::vector<Body> &bodies)
                  name, expected.size(), actual.size());
     std::exit(EXIT_FAILURE);
   }
+  return candidates.size();
+}
+
+void checkVerticalSweep()
+{
+  std::vector<Body> bodies;
+  for (int i = 0; i < 201; ++i)
+    bodies.emplace_back(Vec2{0, 3.0f * i}, Vec2{});
+
+  // At 201 bodies the entire scan fits. At 202 it exceeds the budget
+  // after 180 rows, leaving 22 separated bodies for the hierarchy.
+  const auto before = check("vertical sweep", bodies);
+  bodies.emplace_back(Vec2{0, 603}, Vec2{});
+  const auto after = check("vertical switch", bodies);
+  if (before != 201 * 200 / 2 || after != (202 * 201 - 22 * 21) / 2)
+  {
+    std::fprintf(stderr, "Unexpected vertical candidates: %zu, %zu\n", before,
+                 after);
+    std::exit(EXIT_FAILURE);
+  }
+
+  bodies.clear();
+  for (int i = 0; i < 1024; ++i)
+    bodies.emplace_back(Vec2{(i % 7) * 0.01f, 1.5f * i}, Vec2{});
+  if (check("nearly vertical chain", bodies) > 16 * bodies.size())
+  {
+    std::fprintf(stderr, "Too many candidates on a narrow strip\n");
+    std::exit(EXIT_FAILURE);
+  }
+
+  // Place contacts across the switch with either endpoint owning the pair.
+  bodies.clear();
+  for (int i = 0; i < 512; ++i)
+    bodies.emplace_back(1, 0.5f * (1 + i % 3),
+                        Vec2{i / 1024.0f, 1.5f * (i % 256)}, Vec2{});
+  std::ranges::reverse(bodies);
+  check("mixed owners", bodies);
+
+  // A nonzero projected gap can square to zero even between distinct leaves.
+  for (std::size_t i = 0; i < bodies.size(); ++i)
+    bodies[i] = Body(1, 1e-25f, {0, (i % 2) * 1e-24f}, {});
+  check("vertical underflow", bodies);
 }
 } // namespace
 
@@ -73,6 +122,7 @@ int main()
     bodies.emplace_back(1, radius(rng), Vec2{position(rng), position(rng)},
                         Vec2{});
   check("random", bodies);
+  checkVerticalSweep();
 
   for (std::size_t i = 0; i < bodies.size(); ++i)
     bodies[i] = Body({3.0f * i, 0}, {});
