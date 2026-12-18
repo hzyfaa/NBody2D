@@ -2,8 +2,21 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <ranges>
+#include <span>
+
+namespace
+{
+Vec2 contribution(Vec2 d, float d_sq, float mass, float epsilon_sq)
+{
+  const float denom = (d_sq + epsilon_sq) * std::sqrt(d_sq);
+  const float scale =
+      (denom == 0) ? std::numeric_limits<float>::max() : (mass / denom);
+  return d * scale;
+}
+} // namespace
 
 void Quadtree::clear(Quad quad)
 {
@@ -140,14 +153,6 @@ Vec2 Quadtree::acceleration(const Vec2 position)
   auto result = Vec2();
   std::size_t node = ROOT;
 
-  const auto accumulate = [&](Vec2 d, float d_sq, float mass)
-  {
-    const float denom = (d_sq + epsilon_sq) * std::sqrt(d_sq);
-    const float scale =
-        (denom == 0) ? std::numeric_limits<float>::max() : (mass / denom);
-    result += d * scale;
-  };
-
   while (true)
   {
     Node &n = nodes[node];
@@ -161,12 +166,13 @@ Vec2 Quadtree::acceleration(const Vec2 position)
         for (const Source &source : it->second)
         {
           const Vec2 delta = source.position - position;
-          accumulate(delta, delta.mag_sq(), source.mass);
+          result +=
+              contribution(delta, delta.mag_sq(), source.mass, epsilon_sq);
         }
       }
       else
       {
-        accumulate(d, d_sq, n.mass);
+        result += contribution(d, d_sq, n.mass, epsilon_sq);
       }
 
       if (n.next == 0)
@@ -181,3 +187,59 @@ Vec2 Quadtree::acceleration(const Vec2 position)
   }
   return result;
 };
+
+void Quadtree::appendSubtree(const std::size_t node)
+{
+  const Node &n = nodes[node];
+  const std::size_t first = traversal.size();
+  // A negative width squared marks a leaf even when a branch width underflows.
+  const float width_sq = n.isLeaf() ? -1.0f : n.quad.size * n.quad.size;
+  traversal.push_back({n.position, n.mass, width_sq, 0});
+  if (n.isBranch())
+  {
+    for (std::size_t i = 0; i < 4; ++i)
+      appendSubtree(n.children + i);
+  }
+  traversal[first].subtree_end = static_cast<std::uint32_t>(traversal.size());
+}
+
+void Quadtree::updateAccelerations(std::span<Body> bodies)
+{
+  if (bodies.empty())
+    return;
+
+  // Shared leaves need their individual sources and original node indices.
+  if (!buckets.empty() ||
+      nodes.size() > std::numeric_limits<std::uint32_t>::max())
+  {
+    for (Body &body : bodies)
+      body.acceleration = acceleration(body.position);
+    return;
+  }
+
+  traversal.reserve(nodes.size());
+  if (!nodes.empty())
+    appendSubtree(ROOT);
+  for (Body &body : bodies)
+  {
+    Vec2 result;
+    std::size_t i = 0;
+    while (i < traversal.size())
+    {
+      const TraversalNode &n = traversal[i];
+      const Vec2 d = n.position - body.position;
+      const float d_sq = d.mag_sq();
+      if (n.width_sq < 0.0f || n.width_sq < d_sq * theta_sq)
+      {
+        result += contribution(d, d_sq, n.mass, epsilon_sq);
+        i = n.subtree_end;
+      }
+      else
+      {
+        ++i;
+      }
+    }
+    body.acceleration = result;
+  }
+  traversal.clear();
+}

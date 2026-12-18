@@ -1,9 +1,12 @@
 #ifndef QUADTREE_H
 #define QUADTREE_H
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
+#include "Body.h"
 #include "Node.h"
 
 class Quadtree
@@ -18,6 +21,17 @@ class Quadtree
 
   std::unordered_map<std::size_t, std::vector<Source>> buckets;
   void addToBucket(std::size_t node, Source source);
+
+  struct TraversalNode
+  {
+    Vec2 position;
+    float mass;
+    float width_sq;
+    std::uint32_t subtree_end;
+  };
+
+  std::vector<TraversalNode> traversal;
+  void appendSubtree(std::size_t node);
 
 public:
   Quadtree(const float t_theta_sq, const float t_epsilon_sq)
@@ -38,6 +52,8 @@ public:
   void propagate();
 
   Vec2 acceleration(Vec2 position);
+
+  void updateAccelerations(std::span<Body> bodies);
 };
 
 #endif

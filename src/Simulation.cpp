@@ -37,10 +37,7 @@ void Simulation::attract()
   for (const Body &body : bodies)
     qtree.insert(body.position, body.mass);
   qtree.propagate();
-  for (Body &body : bodies)
-  {
-    body.acceleration = qtree.acceleration(body.position);
-  }
+  qtree.updateAccelerations(bodies);
   acceleration_body_count = bodies.size();
 };
 
