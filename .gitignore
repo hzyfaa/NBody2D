@@ -33,3 +33,4 @@
 
 # CLion project settings
 /.idea/
+.DS_Store
