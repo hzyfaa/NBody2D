@@ -46,7 +46,11 @@ void checkInputs()
   {
     rejects([&] { return Scenarios::spiral(count, 42); });
     rejects([&] { return Scenarios::disc(count, 42); });
+    rejects([&] { return Scenarios::collapsingCloud(count, 42); });
+    rejects([&] { return Scenarios::discEncounter(count, 42); });
   }
+  for (auto count : {1u, 2u, 3u})
+    rejects([&] { return Scenarios::discEncounter(count, 42); });
   for (int arms : {0, -1})
     rejects([&] { return Scenarios::spiral(1, 42, arms); });
   for (float value : {std::numeric_limits<float>::quiet_NaN(),
@@ -55,7 +59,12 @@ void checkInputs()
   {
     rejects([&] { return Scenarios::spiral(2, 42, 5, value); });
     rejects([&] { return Scenarios::disc(2, 42, value); });
+    rejects([&] { return Scenarios::circularBinary(value); });
+    rejects([&] { return Scenarios::circularBinary(120, value); });
   }
+  for (float separation : {-1.0f, 0.0f, 39.0f, 40.0f, 1e14f})
+    rejects([&] { return Scenarios::circularBinary(separation); });
+  rejects([] { return Scenarios::circularBinary(120, -1); });
   for (float radius : {-1.0f, 0.0f, 26.0f, 27.0f})
     rejects([&] { return Scenarios::disc(2, 42, radius); });
 }
@@ -78,23 +87,36 @@ void checkReplay()
   check(!identical(disc, Scenarios::disc(50, 12, 80.0f)), "Disc seed");
   check(identical(spiral, Scenarios::spiral(50, 0, 3, -0.2f)), "Spiral replay");
   check(identical(disc, Scenarios::disc(50, 11, 80.0f)), "Disc replay");
+  for (auto generate : {Scenarios::collapsingCloud, Scenarios::discEncounter})
+  {
+    const auto bodies = generate(51, 42);
+    check(identical(bodies, generate(51, 42)), "Scenario replay");
+    check(!identical(bodies, generate(51, 43)), "Scenario seed ignored");
+  }
 }
 
-void checkBodies(const Bodies &bodies, std::size_t count, float central_radius)
+void checkInitialState(const Bodies &bodies, std::size_t count)
 {
   check(bodies.size() == count, "Unexpected body count");
-  const Body &center = bodies.front();
-  check(center.position == Vec2{} && center.velocity == Vec2{} &&
-            center.mass == 1e6f && center.radius == central_radius,
-        "Invalid center");
   for (const Body &body : bodies)
   {
     for (float field : std::bit_cast<std::array<float, 10>>(body))
       check(std::isfinite(field), "Nonfinite initial state");
     check(body.acceleration == Vec2{} && body.prev_acceleration == Vec2{},
           "Initial acceleration must be clear");
-    if (&body == &center)
-      continue;
+  }
+}
+
+void checkBodies(const Bodies &bodies, std::size_t count, float central_radius)
+{
+  checkInitialState(bodies, count);
+  const Body &center = bodies.front();
+  check(center.position == Vec2{} && center.velocity == Vec2{} &&
+            center.mass == 1e6f && center.radius == central_radius,
+        "Invalid center");
+  for (std::size_t i = 1; i < count; ++i)
+  {
+    const Body &body = bodies[i];
     check(body.mass == 1 && body.radius == 1, "Invalid orbiter");
     check(body.position.magnitude() >= center.radius + body.radius,
           "Orbiter overlaps center");
@@ -175,6 +197,88 @@ void checkDisc()
 
   check(overlaps(Scenarios::disc(500, 42)) > 0, "Expected disc contacts");
 }
+
+void checkBinary()
+{
+  check(identical(Scenarios::circularBinary(),
+                  Scenarios::circularBinary(120, 0.1f)),
+        "Binary defaults");
+  for (float epsilon : {0.0f, 0.1f, 20.0f})
+  {
+    const auto bodies = Scenarios::circularBinary(80, epsilon);
+    checkInitialState(bodies, 2);
+    const auto &a = bodies[0];
+    const auto &b = bodies[1];
+    check(a.mass == 1e6f && b.mass == a.mass && a.radius == 20 &&
+              b.radius == a.radius && overlaps(bodies) == 0,
+          "Binary masses or radii");
+    check(a.position == Vec2{-40, 0} && b.position == Vec2{40, 0} &&
+              a.velocity + b.velocity == Vec2{} && b.velocity.x == 0 &&
+              b.velocity.y > 0,
+          "Binary center of mass or momentum");
+    const double gravity = a.mass / (80.0 * 80.0 + epsilon * epsilon);
+    const double centripetal = b.velocity.mag_sq() / b.position.magnitude();
+    check(std::abs(centripetal - gravity) < 1e-6 * gravity,
+          "Binary speed inconsistent with softened gravity");
+  }
+}
+
+void checkCloud()
+{
+  for (std::size_t count : {1u, 2u, 3u, 500u})
+  {
+    const auto bodies = Scenarios::collapsingCloud(count, 42);
+    checkInitialState(bodies, count);
+    std::size_t inner = 0;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+      const Body &body = bodies[i];
+      check(body.mass == 100 && body.radius == 1 && body.velocity == Vec2{},
+            "Cloud must begin at rest with equal bodies");
+      check(body.position.mag_sq() <= 25 * count + 1e-3, "Cloud radius");
+      if (body.position.mag_sq() < 12.5 * count)
+        ++inner;
+      for (std::size_t j = 0; j < i; ++j)
+        check((body.position - bodies[j].position).mag_sq() > 4,
+              "Cloud starts in contact");
+    }
+    if (count == 500)
+      check(inner > 200 && inner < 300, "Cloud equal-area sampling");
+  }
+}
+
+void checkEncounter()
+{
+  constexpr auto seed = std::numeric_limits<std::uint32_t>::max();
+  for (std::size_t count : {4u, 5u, 500u})
+  {
+    const auto bodies = Scenarios::discEncounter(count, seed);
+    checkInitialState(bodies, count);
+    const std::size_t left = count - count / 2;
+    const float outer = std::sqrt(3600.0f + 25.0f * (left - 1));
+    const Body &a = bodies.front();
+    const Body &b = bodies[left];
+    check(a.position == Vec2{-1.5f * outer, 0.75f * outer} &&
+              a.position + b.position == Vec2{} &&
+              a.velocity == Vec2{std::sqrt(1e6f / outer), 0} &&
+              a.velocity + b.velocity == Vec2{},
+          "Disc centers must approach on offset paths");
+    auto checkDiscAt = [&](std::size_t start, const Bodies &disc)
+    {
+      const Body &center = bodies[start];
+      for (std::size_t i = 0; i < disc.size(); ++i)
+      {
+        const Body &body = bodies[start + i];
+        check(body.mass == disc[i].mass && body.radius == disc[i].radius &&
+                  body.position == center.position + disc[i].position &&
+                  body.velocity == center.velocity + disc[i].velocity,
+              "Encounter changed local disc geometry or spin");
+      }
+    };
+    checkDiscAt(0, Scenarios::disc(left, seed, outer));
+    checkDiscAt(left, Scenarios::disc(count / 2, 0, outer));
+  }
+}
 } // namespace
 
 int main()
@@ -195,4 +299,7 @@ int main()
   }
   checkSpiral();
   checkDisc();
+  checkBinary();
+  checkCloud();
+  checkEncounter();
 }
