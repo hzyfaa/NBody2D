@@ -1,4 +1,5 @@
 #include "ParallelExecutor.h"
+#include "Scenarios.h"
 #include "Simulation.h"
 #include "WorkPartition.h"
 
@@ -251,8 +252,8 @@ int main()
 {
   const float lo = std::nextafter(1.0f, 2.0f);
   const float hi = std::nextafter(lo, 2.0f);
-  Utils::getRng().seed(42);
-  const auto spiral = Utils::spiral(127);
+  checkBodies(Simulation{}.bodies, Scenarios::spiral(500, 42));
+  const auto spiral = Scenarios::spiral(127, 42);
   for (std::size_t workers : {1, 2, 4, 8})
   {
     checkGravity(spiral, workers);
@@ -267,4 +268,5 @@ int main()
   checkReplay({});
   checkReplay({Body({1, 0}, {-0.0f, 1})});
   checkReplay(spiral);
+  checkReplay(Scenarios::disc(127, 42));
 }
