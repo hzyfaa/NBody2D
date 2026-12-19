@@ -1,3 +1,4 @@
+#include "GravityExecutor.h"
 #include "Simulation.h"
 #include "WorkPartition.h"
 
@@ -89,6 +90,7 @@ void checkGravity(std::vector<Body> bodies, std::size_t workers)
   tree.propagate();
 
   auto expected = bodies;
+  auto parallel = bodies;
   ShuffledExecutor executor(workers);
   executor.after = [&](WorkRange range)
   {
@@ -99,6 +101,8 @@ void checkGravity(std::vector<Body> bodies, std::size_t workers)
   tree.updateAccelerations(bodies, executor);
   check(executor.batches == std::vector{bodies.size()}, "Missing gravity work");
   checkBodies(bodies, expected);
+  tree.updateAccelerations(parallel, GravityExecutor(workers, 0));
+  checkBodies(parallel, expected);
 }
 
 void checkClusters(std::size_t workers)
@@ -148,24 +152,27 @@ void checkReplay(const std::vector<Body> &initial)
   for (std::size_t workers : {1, 2, 4, 8})
   {
     const SerialExecutor serial(workers);
+    const GravityExecutor gravity(workers, 0);
     ShuffledExecutor executor(workers);
     for (int repeat = 0; repeat < 2; ++repeat)
     {
       Simulation ordered{initial};
       Simulation shuffled{initial};
+      Simulation parallel{initial};
       for (std::size_t step = 0; step < steps.size(); ++step)
       {
         executor.batches.clear();
         ordered.update(serial);
         shuffled.update(executor);
+        parallel.update(gravity);
         checkBodies(ordered.bodies, steps[step]);
         checkBodies(shuffled.bodies, steps[step]);
+        checkBodies(parallel.bodies, steps[step]);
         if (step == 0 && !initial.empty())
         {
           const auto &batches = executor.batches;
-          check(batches.size() == 3 && batches[1] == initial.size() &&
-                    batches[2] == initial.size(),
-                "Expected both gravity passes");
+          check(batches == std::vector{initial.size(), initial.size()},
+                "Expected only the two gravity passes");
         }
       }
     }

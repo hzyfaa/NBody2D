@@ -7,6 +7,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # Use C++20 (you can drop to 17 if you prefer)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(Threads REQUIRED)
 
 # Fetch SFML 2.6.x
 include(FetchContent)
@@ -39,7 +40,8 @@ target_include_directories(NBody PRIVATE
 )
 
 # Link SFML
-target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system)
+target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system
+                                    Threads::Threads)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -58,14 +60,17 @@ if(BUILD_TESTING)
   target_sources(CollisionContacts PRIVATE src/Simulation.cpp)
   target_sources(SimultaneousContacts PRIVATE src/Simulation.cpp)
   target_sources(VerletInitialization PRIVATE src/Simulation.cpp)
-  target_sources(DeterministicWork PRIVATE src/Simulation.cpp)
+  target_sources(DeterministicWork PRIVATE src/Simulation.cpp src/GravityExecutor.cpp)
+  target_link_libraries(DeterministicWork PRIVATE Threads::Threads)
 
-  foreach(test_name IN ITEMS FixedStepScheduler WorkPartition)
+  foreach(test_name IN ITEMS FixedStepScheduler WorkPartition GravityExecutor)
     add_executable(${test_name} tests/${test_name}.cpp)
     target_include_directories(${test_name} PRIVATE include)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
+  target_sources(GravityExecutor PRIVATE src/GravityExecutor.cpp)
+  target_link_libraries(GravityExecutor PRIVATE Threads::Threads)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp src/Renderer.cpp)

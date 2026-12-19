@@ -10,15 +10,15 @@
 #include <tuple>
 #include <vector>
 
-void Simulation::update(const WorkExecutor &executor)
+void Simulation::update(const WorkExecutor &gravity)
 {
-  handleCollisions(executor);
+  handleCollisions();
   // Startup, spawns and contact corrections need gravity before the drift.
   if (acceleration_body_count != bodies.size())
-    attract(executor);
+    attract(gravity);
 
   updatePositions();
-  attract(executor);
+  attract(gravity);
   updateVelocities();
 };
 
