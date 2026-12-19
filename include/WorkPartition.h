@@ -48,6 +48,12 @@ public:
   // Cover [0, items) exactly once. All tasks must finish before returning,
   // including on failure. No task may depend on another range's order.
   virtual void run(std::size_t items, const Task &task) const = 0;
+
+  // Each group already represents a batch of work. Skip per-target cutoffs.
+  virtual void runGroups(std::size_t groups, const Task &task) const
+  {
+    run(groups, task);
+  }
 };
 
 class SerialExecutor final : public WorkExecutor

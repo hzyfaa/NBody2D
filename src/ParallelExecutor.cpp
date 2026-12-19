@@ -1,4 +1,4 @@
-#include "GravityExecutor.h"
+#include "ParallelExecutor.h"
 
 #include <algorithm>
 #include <exception>
@@ -23,7 +23,7 @@ std::exception_ptr runRange(const WorkExecutor::Task &task, WorkRange range)
 }
 } // namespace
 
-struct GravityExecutor::Worker
+struct ParallelExecutor::Worker
 {
   std::binary_semaphore ready{0}, done{0};
   const Task *task = nullptr;
@@ -53,13 +53,13 @@ struct GravityExecutor::Worker
   }
 };
 
-GravityExecutor::GravityExecutor()
-    : GravityExecutor(std::min(8u, std::thread::hardware_concurrency()))
+ParallelExecutor::ParallelExecutor()
+    : ParallelExecutor(std::min(8u, std::thread::hardware_concurrency()))
 {
 }
 
-GravityExecutor::GravityExecutor(std::size_t t_workers,
-                                 std::size_t t_minimum_targets)
+ParallelExecutor::ParallelExecutor(std::size_t t_workers,
+                                   std::size_t t_minimum_targets)
     : minimum_targets(t_minimum_targets)
 {
   for (std::size_t i = 1; i < t_workers; ++i)
@@ -76,11 +76,18 @@ GravityExecutor::GravityExecutor(std::size_t t_workers,
   }
 }
 
-GravityExecutor::~GravityExecutor() = default;
+ParallelExecutor::~ParallelExecutor() = default;
 
-void GravityExecutor::run(std::size_t items, const Task &task) const
+void ParallelExecutor::run(std::size_t items, const Task &task) const
 {
-  if (items < minimum_targets || items < 2 || helpers.empty())
+  if (items < minimum_targets)
+    return SerialExecutor{}.run(items, task);
+  runGroups(items, task);
+}
+
+void ParallelExecutor::runGroups(std::size_t items, const Task &task) const
+{
+  if (items < 2 || helpers.empty())
     return SerialExecutor{}.run(items, task);
 
   const std::lock_guard lock(dispatch);
@@ -95,7 +102,7 @@ void GravityExecutor::run(std::size_t items, const Task &task) const
 
   auto failure = runRange(task, partition[0]);
 
-  // The task borrows the tree and targets until every range finishes.
+  // Finish every range before releasing the task or propagating a failure.
   for (std::size_t i = 1; i < partition.size(); ++i)
   {
     Worker &worker = *helpers[i - 1];
