@@ -124,3 +124,53 @@ The common outer radius is `R = sqrt(60² + 25 * (left_count - 1))`.
 The centers start at `(-1.5R, 0.75R)` and `(1.5R, -0.75R)`. Each disc
 moves toward the other along the x-axis at `sqrt(1,000,000 / R)` while
 retaining its internal rotation.
+
+## Physics validation
+
+Run `ctest --test-dir build -R PhysicsValidation --output-on-failure` after
+building with tests enabled. The test checks every step over 60 simulated
+seconds and fails if any pair touches or overlaps at a sampled state.
+
+### Circular orbit
+
+The default binary completes just over ten revolutions. Each body follows
+a reference circle of radius 60 with angular speed
+`sqrt(1,000,000 / (60 * (120² + epsilon²)))`. The test compares both bodies
+with their analytical positions and velocities at the same simulated time.
+Radius and position errors are divided by 60, velocity error by orbital speed.
+
+| Step | Updates | Max radius error | Max position and velocity errors |
+| --- | ---: | ---: | ---: |
+| 1/60 s | 3,600 | 2.5e-4 | 1e-2 |
+| 1/120 s | 7,200 | 8e-5 | 3e-3 |
+
+Halving the step must reduce peak position error to at most 40% of the
+original. Velocity Verlet's second-order accuracy suggests about 25%.
+The margin allows for rounding in the single-precision simulation.
+
+### Conservation
+
+The test computes totals in double precision. For separation `r`, gravity
+has magnitude `m / (r² + epsilon²)` per unit target mass. With zero potential
+at infinity, each pair contributes `-m1 * m2 * atan(epsilon / r) / epsilon`
+to the energy. At zero softening this becomes `-m1 * m2 / r`.
+
+Energy and angular momentum drift are measured relative to the magnitude
+of their initial totals. Linear momentum drift is the magnitude of the
+change divided by the sum of initial individual momentum magnitudes, so
+the binary's zero net momentum is valid.
+
+| System | Theta | Epsilon | Max energy drift | Max linear momentum drift | Max angular momentum drift |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Binary, both steps | 0.5 | 0.1 | 3e-5 | 1e-6 | 1.5e-5 |
+| Three unequal masses | 0 | 0, 0.1, 5 | 2e-4 | 1e-5 | 1.5e-5 |
+| Three unequal masses | 0.5 | 0.1, 5 | 4e-4 | 5e-4 | 5e-4 |
+
+The three-body case uses the 1/60 s step and varying pair distances. Strong
+softening makes the energy check sensitive to the choice of potential.
+Theta zero opens every branch. At theta 0.5, Barnes–Hut can group sources
+differently for each target, so forces can lose pairwise symmetry.
+
+These limits cover the specified collision-free trajectories. They give
+no bound on individual force errors in larger systems, close encounters
+or long-term drift. Inelastic collisions can dissipate energy.
