@@ -54,3 +54,35 @@ Interactive 2D N-body simulation built using C++ and SFML
 - Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
 - Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.
 - Losing window focus cancels a pending launch and ends any pan. Your selection, camera position and zoom stay unchanged.
+
+## Reproducible scenarios
+
+The app starts with a 500-body spiral using seed 42. To construct another
+initial state in C++, pass the count and a 32-bit seed to a generator.
+Each call starts its own random sequence. Identical inputs reproduce the
+same ordered bodies on the same build.
+
+```cpp
+#include "Simulation.h"
+
+Simulation spiral{Scenarios::spiral(500, 42, 5, 0.4f)};
+Simulation disc{Scenarios::disc(500, 42, 120.0f)};
+```
+
+The count includes the stationary center. A count of one creates only the
+center. Orbiters can overlap each other at startup. Neither generator
+places an orbiter inside the center.
+
+- The spiral defaults to five arms and a tightness of 0.4. It places
+  orbiters at distances from 30 to 180 with tangential speed
+  `0.7 * sqrt(central_mass / distance)`.
+- The disc samples angle and squared distance independently for uniform
+  area between radius 27 and the outer radius. The default outer radius is
+  `sqrt(27² + 25 * (count - 1))`. Orbiters are ordered by distance and
+  rotate opposite to the spiral at `sqrt(enclosed_mass / distance)`,
+  including their own mass in the running total.
+
+Both generators throw `std::invalid_argument` for a zero count or a count
+above the body vector's maximum size. Spiral arms must be positive and
+tightness must yield finite angles. An explicit disc radius must exceed
+27 and its square must fit in a finite float.

@@ -5,13 +5,13 @@
 
 #include "Body.h"
 #include "Quadtree.h"
-#include "Utils.h"
+#include "Scenarios.h"
 #include "WorkPartition.h"
 
 class Simulation
 {
 public:
-  std::vector<Body> bodies = Utils::spiral(500);
+  std::vector<Body> bodies = Scenarios::spiral(500, 42);
   float dt = 1.0f / 60.0f;
   float theta = 0.5f;
   float epsilon = 0.1f;
