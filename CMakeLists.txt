@@ -45,7 +45,7 @@ include(CTest)
 if(BUILD_TESTING)
   foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry QuadtreeTraversal
                              CollisionPairs CollisionContacts SimultaneousContacts
-                             VerletInitialization)
+                             VerletInitialization DeterministicWork)
     add_executable(${test_name}
       tests/${test_name}.cpp
       src/Quad.cpp
@@ -58,11 +58,14 @@ if(BUILD_TESTING)
   target_sources(CollisionContacts PRIVATE src/Simulation.cpp)
   target_sources(SimultaneousContacts PRIVATE src/Simulation.cpp)
   target_sources(VerletInitialization PRIVATE src/Simulation.cpp)
+  target_sources(DeterministicWork PRIVATE src/Simulation.cpp)
 
-  add_executable(FixedStepScheduler tests/FixedStepScheduler.cpp)
-  target_include_directories(FixedStepScheduler PRIVATE include)
-  add_test(NAME FixedStepScheduler COMMAND FixedStepScheduler)
-  set_tests_properties(FixedStepScheduler PROPERTIES TIMEOUT 5)
+  foreach(test_name IN ITEMS FixedStepScheduler WorkPartition)
+    add_executable(${test_name} tests/${test_name}.cpp)
+    target_include_directories(${test_name} PRIVATE include)
+    add_test(NAME ${test_name} COMMAND ${test_name})
+    set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
+  endforeach()
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp src/Renderer.cpp)

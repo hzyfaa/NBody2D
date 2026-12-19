@@ -6,6 +6,7 @@
 #include "Body.h"
 #include "Quadtree.h"
 #include "Utils.h"
+#include "WorkPartition.h"
 
 class Simulation
 {
@@ -19,11 +20,11 @@ public:
   Quadtree qtree = Quadtree(theta * theta, epsilon *epsilon);
   std::size_t acceleration_body_count = 0;
 
-  void update();
+  void update(const WorkExecutor &executor = SerialExecutor{});
   void updatePositions();
-  void attract();
+  void attract(const WorkExecutor &executor = SerialExecutor{});
   void updateVelocities();
-  void handleCollisions();
+  void handleCollisions(const WorkExecutor &executor = SerialExecutor{});
 };
 
 #endif
