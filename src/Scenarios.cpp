@@ -100,3 +100,75 @@ std::vector<Body> Scenarios::disc(std::size_t count, std::uint32_t seed,
   }
   return bodies;
 }
+
+std::vector<Body> Scenarios::circularBinary(float separation, float epsilon)
+{
+  constexpr float radius = 20.0f;
+  const float softened_sq = separation * separation + epsilon * epsilon;
+  if (!(separation > 2 * radius) || !(epsilon >= 0) ||
+      !std::isfinite(softened_sq * separation))
+    throw std::invalid_argument("Invalid binary separation or softening");
+
+  // Each body orbits at half the separation under the other's gravity.
+  const float offset = 0.5f * separation;
+  const float speed = std::sqrt(central_mass * offset / softened_sq);
+  return {Body(central_mass, radius, {-offset, 0}, {0, -speed}),
+          Body(central_mass, radius, {offset, 0}, {0, speed})};
+}
+
+std::vector<Body> Scenarios::collapsingCloud(std::size_t count,
+                                             std::uint32_t seed)
+{
+  validateCount(count);
+  constexpr float radius = 1.0f;
+  const float outer = 5.0f * std::sqrt(static_cast<float>(count));
+  std::mt19937 rng(seed);
+  std::uniform_real_distribution<float> unit;
+  std::vector<Body> bodies;
+  bodies.reserve(count);
+  auto sample = [&]() -> Vec2
+  {
+    // Reject contacts so the collapse starts under gravity alone.
+    for (int attempt = 0; attempt < 64; ++attempt)
+    {
+      const float angle = tau * unit(rng);
+      const float distance = outer * std::sqrt(unit(rng));
+      const Vec2 position = Vec2(std::cos(angle), std::sin(angle)) * distance;
+      auto touches = [&](const Body &body)
+      { return (body.position - position).mag_sq() <= 4 * radius * radius; };
+      if (std::ranges::none_of(bodies, touches))
+        return position;
+    }
+    throw std::runtime_error("Could not place cloud body");
+  };
+  while (bodies.size() < count)
+    bodies.emplace_back(100.0f, radius, sample(), Vec2{});
+  return bodies;
+}
+
+std::vector<Body> Scenarios::discEncounter(std::size_t count,
+                                           std::uint32_t seed)
+{
+  validateCount(count);
+  if (count < 4)
+    throw std::invalid_argument("Each disc needs a center and an orbiter");
+
+  const std::size_t left = count - count / 2;
+  const float outer = std::sqrt(60.0f * 60.0f + 25.0f * (left - 1));
+  const float speed = std::sqrt(central_mass / outer);
+  std::vector<Body> bodies;
+  bodies.reserve(count);
+  auto append = [&](std::size_t size, std::uint32_t disc_seed, float direction)
+  {
+    const Vec2 offset{-direction * 1.5f * outer, direction * 0.75f * outer};
+    for (Body body : disc(size, disc_seed, outer))
+    {
+      body.position += offset;
+      body.velocity.x += direction * speed;
+      bodies.push_back(body);
+    }
+  };
+  append(left, seed, 1);
+  append(count / 2, seed + 1, -1);
+  return bodies;
+}

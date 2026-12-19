@@ -57,17 +57,26 @@ Interactive 2D N-body simulation built using C++ and SFML
 
 ## Reproducible scenarios
 
-The app starts with a 500-body spiral using seed 42. To construct another
-initial state in C++, pass the count and a 32-bit seed to a generator.
-Each call starts its own random sequence. Identical inputs reproduce the
-same ordered bodies on the same build.
+The app starts with a 500-body spiral using seed 42. Construct a new
+simulation in C++ with any of these initial states. Randomized generators
+take a total body count and a 32-bit seed. Each call starts its own random
+sequence. Identical inputs reproduce the same ordered bodies on the same
+build.
 
 ```cpp
 #include "Simulation.h"
 
 Simulation spiral{Scenarios::spiral(500, 42, 5, 0.4f)};
 Simulation disc{Scenarios::disc(500, 42, 120.0f)};
+Simulation binary{Scenarios::circularBinary()};
+Simulation cloud{Scenarios::collapsingCloud(500, 42)};
+Simulation encounter{Scenarios::discEncounter(500, 42)};
 ```
+
+Counts must be positive and fit in a body vector. Invalid arguments throw
+`std::invalid_argument`.
+
+### Spiral and disc
 
 The count includes the stationary center. A count of one creates only the
 center. Orbiters can overlap each other at startup. Neither generator
@@ -82,7 +91,36 @@ places an orbiter inside the center.
   rotate opposite to the spiral at `sqrt(enclosed_mass / distance)`,
   including their own mass in the running total.
 
-Both generators throw `std::invalid_argument` for a zero count or a count
-above the body vector's maximum size. Spiral arms must be positive and
-tightness must yield finite angles. An explicit disc radius must exceed
-27 and its square must fit in a finite float.
+Spiral arms must be positive and tightness must yield finite angles. An
+explicit disc radius must exceed 27 and its square must fit in a finite float.
+
+### Circular binary
+
+`circularBinary(separation, epsilon)` places two bodies of mass 1,000,000
+and radius 20 on opposite sides of the origin. They orbit their common
+center of mass with equal and opposite velocities. Each initial speed is
+`sqrt(mass * (separation / 2) / (separation² + epsilon²))`.
+
+Separation defaults to 120 and must exceed 40. Use the same nonnegative
+softening as the simulation (default 0.1). The gravity denominator
+`(separation² + epsilon²) * separation` must fit in a finite float.
+
+### Collapsing cloud
+
+Each body has mass 100, radius 1 and zero initial velocity. There is no
+central mass. The generator samples positions uniformly by area inside
+radius `5 * sqrt(count)`, rejecting positions that touch or overlap a
+previous body. It throws `std::runtime_error` if it cannot place a body
+in 64 attempts.
+
+### Two-disc encounter
+
+Use at least four bodies. The left disc comes first and gets the extra
+body for odd counts. Both discs use the disc generator above, with seeds
+`seed` and `seed + 1` (wrapping at 32 bits). Orbiters in the same disc
+can overlap initially.
+
+The common outer radius is `R = sqrt(60² + 25 * (left_count - 1))`.
+The centers start at `(-1.5R, 0.75R)` and `(1.5R, -0.75R)`. Each disc
+moves toward the other along the x-axis at `sqrt(1,000,000 / R)` while
+retaining its internal rotation.

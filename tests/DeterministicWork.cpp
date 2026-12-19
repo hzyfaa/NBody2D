@@ -269,4 +269,7 @@ int main()
   checkReplay({Body({1, 0}, {-0.0f, 1})});
   checkReplay(spiral);
   checkReplay(Scenarios::disc(127, 42));
+  checkReplay(Scenarios::circularBinary());
+  checkReplay(Scenarios::collapsingCloud(127, 42));
+  checkReplay(Scenarios::discEncounter(127, 42));
 }
