@@ -90,6 +90,22 @@ int main()
   passed &= checkStep("spawn", simulation);
   passed &= checkStep("next step", simulation);
 
+  // Changing one source invalidates the acceleration of every target.
+  Simulation replaced{
+      .bodies = {Body(8, 1, {-2, 0}, {}), Body(4, 1, {2, 0}, {})},
+      .theta = 0.0f};
+  replaced.attract();
+  replaced.bodies[1] = Body(12, 1, {4, 0}, {});
+  passed &= checkStep("same-count replacement", replaced);
+  replaced.bodies[0].mass *= 2;
+  passed &= checkStep("mass edit", replaced);
+  replaced.bodies[1].position.y += 3;
+  passed &= checkStep("position edit", replaced);
+  const auto previous = replaced.bodies[0];
+  replaced.bodies[0] = Body(previous.mass, previous.radius, previous.position,
+                            previous.velocity);
+  passed &= checkStep("replacement with cleared acceleration", replaced);
+
   // The first drift creates an overlap with a populated acceleration cache.
   Simulation pair{.bodies = {Body({-1.125f, 0.0f}, {2.0f, 0.0f}),
                              Body({1.125f, 0.0f}, {-2.0f, 0.0f})},

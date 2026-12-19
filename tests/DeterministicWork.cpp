@@ -206,6 +206,38 @@ void checkDenseCluster(std::size_t workers)
   }
 }
 
+void checkReplacement(std::size_t workers)
+{
+  Simulation original{{Body({-4, 0}, {}), Body({4, 0}, {})}};
+  original.attract();
+  Simulation changed = original;
+  changed.bodies = {Body({0, -5}, {}), Body({0, 5}, {})};
+  Simulation reference{changed.bodies};
+  reference.update();
+
+  ShuffledExecutor shuffled(workers);
+  Simulation parallel = changed;
+  changed.update(shuffled);
+  check(shuffled.batches == std::vector<std::size_t>{2, 2},
+        "Replacement needs gravity before drift");
+  checkBodies(changed.bodies, reference.bodies);
+  parallel.update(ParallelExecutor(workers, 0));
+  checkBodies(parallel.bodies, reference.bodies);
+
+  // Velocity alone does not change gravity. A copy owns its own cache.
+  original.bodies[0].velocity.y = 1;
+  Simulation signed_zero = original;
+  shuffled.batches.clear();
+  original.update(shuffled);
+  check(shuffled.batches == std::vector<std::size_t>{2},
+        "Unchanged gravity should be reused");
+
+  // The first drift stores the exact acceleration, including signed zeros.
+  signed_zero.bodies[0].acceleration.y *= -1;
+  signed_zero.update();
+  checkBodies(signed_zero.bodies, original.bodies);
+}
+
 void checkReplay(const std::vector<Body> &initial)
 {
   Simulation reference{initial};
@@ -264,6 +296,7 @@ int main()
                  workers);
     checkClusters(workers);
     checkDenseCluster(workers);
+    checkReplacement(workers);
   }
   checkReplay({});
   checkReplay({Body({1, 0}, {-0.0f, 1})});
@@ -272,4 +305,5 @@ int main()
   checkReplay(Scenarios::circularBinary());
   checkReplay(Scenarios::collapsingCloud(127, 42));
   checkReplay(Scenarios::discEncounter(127, 42));
+  checkReplay({Body({}, {}), Body({}, {}), Body({}, {})});
 }

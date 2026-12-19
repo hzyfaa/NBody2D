@@ -125,6 +125,34 @@ The centers start at `(-1.5R, 0.75R)` and `(1.5R, -0.75R)`. Each disc
 moves toward the other along the x-axis at `sqrt(1,000,000 / R)` while
 retaining its internal rotation.
 
+## Simulation updates
+
+Before moving the bodies, `Simulation::update()` resolves contacts and checks
+whether it can reuse the previous gravity calculation. It compares the mass,
+position and stored acceleration of every body in vector order, including
+the sign of zero. A mismatch refreshes gravity for **all** bodies, even if
+the body count stayed the same. Changing velocity alone leaves gravity valid.
+
+The interactive controls only append bodies. Selection follows a vector
+index, so replacing or reordering bodies in C++ can change which body that
+index refers to.
+
+### Coincident centers
+
+When two overlapping bodies share a center, their contact has no unique
+impact direction. The solver separates them without applying a bounce
+impulse for that pair. It uses relative motion for the separation direction
+when it can normalize that vector. Otherwise it separates along the x-axis.
+
+- For an isolated pair, the lower index moves left.
+- Within a larger cluster, the heavier body moves left. Equal masses use
+  the larger radius, then the lower index to break ties.
+
+Corrections from all neighbors add together. For three identical unit
+bodies at rest at the origin, the first default correction gives x positions
+of `-0.2`, `0` and `0.2` in vector order. A single correction can leave
+overlap, and a small correction can round away in single precision.
+
 ## Physics validation
 
 Run `ctest --test-dir build -R PhysicsValidation --output-on-failure` after

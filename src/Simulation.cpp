@@ -4,17 +4,31 @@
 #include "Quad.h"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <span>
 #include <tuple>
 #include <vector>
 
+namespace
+{
+Simulation::GravityState gravityState(const Body &body)
+{
+  // A replacement can preserve the sources but reset the stored acceleration.
+  return std::bit_cast<Simulation::GravityState>(
+      std::array{body.mass, body.position.x, body.position.y,
+                 body.acceleration.x, body.acceleration.y});
+}
+} // namespace
+
 void Simulation::update(const WorkExecutor &executor)
 {
   handleCollisions(executor);
-  // Startup, spawns and contact corrections need gravity before the drift.
-  if (acceleration_body_count != bodies.size())
+  // Recheck the ordered state even when the body count is unchanged.
+  if (acceleration_body_count != bodies.size() ||
+      !std::ranges::equal(bodies, acceleration_state, {}, gravityState))
     attract(executor);
 
   updatePositions();
@@ -39,6 +53,8 @@ void Simulation::attract(const WorkExecutor &executor)
     qtree.insert(body.position, body.mass);
   qtree.propagate();
   qtree.updateAccelerations(bodies, executor);
+  acceleration_state.resize(bodies.size());
+  std::ranges::transform(bodies, acceleration_state.begin(), gravityState);
   acceleration_body_count = bodies.size();
 };
 

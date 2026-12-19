@@ -1,6 +1,8 @@
 #ifndef SIMULATION_H
 #define SIMULATION_H
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "Body.h"
@@ -19,6 +21,8 @@ public:
   float response_coefficient = 0.90f;
   Quadtree qtree = Quadtree(theta * theta, epsilon *epsilon);
   std::size_t acceleration_body_count = 0;
+  using GravityState = std::array<std::uint32_t, 5>;
+  std::vector<GravityState> acceleration_state{};
 
   void update(const WorkExecutor &executor = SerialExecutor{});
   void updatePositions();
