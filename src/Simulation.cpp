@@ -6,18 +6,19 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <tuple>
 #include <vector>
 
-void Simulation::update()
+void Simulation::update(const WorkExecutor &executor)
 {
-  handleCollisions();
+  handleCollisions(executor);
   // Startup, spawns and contact corrections need gravity before the drift.
   if (acceleration_body_count != bodies.size())
-    attract();
+    attract(executor);
 
   updatePositions();
-  attract();
+  attract(executor);
   updateVelocities();
 };
 
@@ -30,14 +31,14 @@ void Simulation::updatePositions()
   }
 }
 
-void Simulation::attract()
+void Simulation::attract(const WorkExecutor &executor)
 {
   const Quad quad = Quad::newContaining(bodies);
   qtree.clear(quad);
   for (const Body &body : bodies)
     qtree.insert(body.position, body.mass);
   qtree.propagate();
-  qtree.updateAccelerations(bodies);
+  qtree.updateAccelerations(bodies, executor);
   acceleration_body_count = bodies.size();
 };
 
@@ -210,27 +211,54 @@ Vec2 separationNormal(const Body &a, const Body &b, bool isolated, bool first)
   return {positive ? 1.0f : -1.0f, 0.0f};
 }
 
-std::vector<std::size_t>
-collectAndSeparateCluster(std::size_t start, std::vector<ContactBody> &state,
-                          std::vector<Body> &bodies,
-                          std::vector<Contact> &contacts, float correction)
+struct Clusters
 {
-  std::vector<std::size_t> cluster{start};
-  state[start].visited = true;
-  for (std::size_t k = 0; k < cluster.size(); ++k)
+  std::vector<std::size_t> members;
+  std::vector<WorkRange> ranges;
+};
+
+Clusters collectClusters(std::vector<ContactBody> &state)
+{
+  Clusters clusters;
+  auto &members = clusters.members;
+  // Lowest index first, then breadth-first through sorted neighbors. This
+  // order also determines the order of impulse additions within a cluster.
+  for (std::size_t i = 0; i < state.size(); ++i)
   {
-    const auto i = cluster[k];
+    if (state[i].visited || state[i].neighbors.empty())
+      continue;
+
+    const auto first = members.size();
+    state[i].visited = true;
+    members.push_back(i);
+    for (std::size_t k = first; k < members.size(); ++k)
+    {
+      for (const Neighbor &neighbor : state[members[k]].neighbors)
+      {
+        if (!state[neighbor.index].visited)
+        {
+          state[neighbor.index].visited = true;
+          members.push_back(neighbor.index);
+        }
+      }
+    }
+    clusters.ranges.push_back({first, members.size() - first});
+  }
+  return clusters;
+}
+
+void solveCluster(std::span<const std::size_t> cluster,
+                  std::vector<ContactBody> &state, std::vector<Body> &bodies,
+                  float correction, float restitution)
+{
+  std::vector<Contact> contacts;
+  for (const auto i : cluster)
+  {
     const auto &a = state[i];
     double dx = 0.0, dy = 0.0;
     for (const auto &[j, normal, overlap] : a.neighbors)
     {
-      auto &b = state[j];
-      if (!b.visited)
-      {
-        b.visited = true;
-        cluster.push_back(j);
-      }
-
+      const auto &b = state[j];
       Vec2 direction = normal;
       if (normal == Vec2())
       {
@@ -254,16 +282,7 @@ collectAndSeparateCluster(std::size_t start, std::vector<ContactBody> &state,
     bodies[i].position.x += dx;
     bodies[i].position.y += dy;
   }
-  return cluster;
-}
 
-void solveCluster(std::size_t start, std::vector<ContactBody> &state,
-                  std::vector<Body> &bodies, float correction,
-                  float restitution)
-{
-  std::vector<Contact> contacts;
-  const auto cluster =
-      collectAndSeparateCluster(start, state, bodies, contacts, correction);
   if (contacts.empty())
     return;
 
@@ -303,7 +322,7 @@ void solveCluster(std::size_t start, std::vector<ContactBody> &state,
 }
 } // namespace
 
-void Simulation::handleCollisions()
+void Simulation::handleCollisions(const WorkExecutor &executor)
 {
   std::vector<ContactBody> state;
   state.reserve(bodies.size());
@@ -328,14 +347,27 @@ void Simulation::handleCollisions()
   for (auto &body : state)
     std::ranges::sort(body.neighbors, {}, &Neighbor::index);
 
-  // A slow cluster must not suppress restitution in an unrelated impact.
+  // Only whole clusters own disjoint bodies. Keep each solve in contact order.
+  const auto clusters = collectClusters(state);
+  const auto solve = [&](WorkRange range)
+  {
+    for (const auto [first, count] :
+         std::span(clusters.ranges).subspan(range.first, range.count))
+    {
+      const auto cluster = std::span(clusters.members).subspan(first, count);
+      solveCluster(cluster, state, bodies, position_correction,
+                   response_coefficient);
+    }
+  };
+  executor.run(clusters.ranges.size(), solve);
+
+  // A moved source changes gravity even for bodies outside its cluster.
   for (std::size_t i = 0; i < state.size(); ++i)
   {
-    if (!state[i].visited && !state[i].neighbors.empty())
-      solveCluster(i, state, bodies, position_correction, response_coefficient);
-
-    // A moved source changes gravity even for bodies outside its cluster.
     if (bodies[i].position != state[i].initial_position)
+    {
       acceleration_body_count = 0;
+      break;
+    }
   }
 }

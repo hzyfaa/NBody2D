@@ -8,6 +8,7 @@
 
 #include "Body.h"
 #include "Node.h"
+#include "WorkPartition.h"
 
 class Quadtree
 {
@@ -32,6 +33,7 @@ class Quadtree
 
   std::vector<TraversalNode> traversal;
   void appendSubtree(std::size_t node);
+  void updateRange(std::span<Body> targets) const;
 
 public:
   Quadtree(const float t_theta_sq, const float t_epsilon_sq)
@@ -51,9 +53,10 @@ public:
 
   void propagate();
 
-  Vec2 acceleration(Vec2 position);
+  Vec2 acceleration(Vec2 position) const;
 
-  void updateAccelerations(std::span<Body> bodies);
+  void updateAccelerations(std::span<Body> bodies,
+                           const WorkExecutor &executor = SerialExecutor{});
 };
 
 #endif

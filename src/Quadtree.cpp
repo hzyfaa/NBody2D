@@ -148,14 +148,14 @@ void Quadtree::propagate()
   }
 };
 
-Vec2 Quadtree::acceleration(const Vec2 position)
+Vec2 Quadtree::acceleration(const Vec2 position) const
 {
   auto result = Vec2();
   std::size_t node = ROOT;
 
   while (true)
   {
-    Node &n = nodes[node];
+    const Node &n = nodes[node];
     Vec2 d = n.position - position;
 
     if (const float d_sq = d.mag_sq();
@@ -203,24 +203,36 @@ void Quadtree::appendSubtree(const std::size_t node)
   traversal[first].subtree_end = static_cast<std::uint32_t>(traversal.size());
 }
 
-void Quadtree::updateAccelerations(std::span<Body> bodies)
+void Quadtree::updateAccelerations(std::span<Body> bodies,
+                                   const WorkExecutor &executor)
 {
   if (bodies.empty())
     return;
 
   // Shared leaves need their individual sources and original node indices.
-  if (!buckets.empty() ||
-      nodes.size() > std::numeric_limits<std::uint32_t>::max())
+  traversal.clear();
+  if (!nodes.empty() && buckets.empty() &&
+      nodes.size() <= std::numeric_limits<std::uint32_t>::max())
   {
-    for (Body &body : bodies)
+    traversal.reserve(nodes.size());
+    appendSubtree(ROOT);
+  }
+
+  executor.run(bodies.size(), [this, bodies](WorkRange range)
+               { updateRange(bodies.subspan(range.first, range.count)); });
+  traversal.clear();
+}
+
+void Quadtree::updateRange(std::span<Body> targets) const
+{
+  if (traversal.empty() && !nodes.empty())
+  {
+    for (Body &body : targets)
       body.acceleration = acceleration(body.position);
     return;
   }
 
-  traversal.reserve(nodes.size());
-  if (!nodes.empty())
-    appendSubtree(ROOT);
-  for (Body &body : bodies)
+  for (Body &body : targets)
   {
     Vec2 result;
     std::size_t i = 0;
@@ -241,5 +253,4 @@ void Quadtree::updateAccelerations(std::span<Body> bodies)
     }
     body.acceleration = result;
   }
-  traversal.clear();
 }
