@@ -47,7 +47,7 @@ include(CTest)
 if(BUILD_TESTING)
   foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry QuadtreeTraversal
                              CollisionPairs CollisionContacts SimultaneousContacts
-                             VerletInitialization DeterministicWork)
+                             VerletInitialization PhysicsValidation DeterministicWork)
     add_executable(${test_name}
       tests/${test_name}.cpp
       src/Quad.cpp
@@ -60,6 +60,7 @@ if(BUILD_TESTING)
   target_sources(CollisionContacts PRIVATE src/Simulation.cpp)
   target_sources(SimultaneousContacts PRIVATE src/Simulation.cpp)
   target_sources(VerletInitialization PRIVATE src/Simulation.cpp)
+  target_sources(PhysicsValidation PRIVATE src/Simulation.cpp src/Scenarios.cpp)
   target_sources(DeterministicWork PRIVATE src/Simulation.cpp src/ParallelExecutor.cpp
                                            src/Scenarios.cpp)
   target_link_libraries(DeterministicWork PRIVATE Threads::Threads)
