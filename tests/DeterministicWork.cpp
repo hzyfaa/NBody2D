@@ -1,4 +1,4 @@
-#include "GravityExecutor.h"
+#include "ParallelExecutor.h"
 #include "Simulation.h"
 #include "WorkPartition.h"
 
@@ -55,7 +55,7 @@ class ShuffledExecutor final : public WorkExecutor
   mutable std::mt19937 rng{42};
 
 public:
-  mutable std::vector<std::size_t> batches;
+  mutable std::vector<std::size_t> batches, groups;
   std::function<void(WorkRange)> after;
 
   explicit ShuffledExecutor(std::size_t t_workers) : workers(t_workers) {}
@@ -63,6 +63,18 @@ public:
   void run(std::size_t items, const Task &task) const override
   {
     batches.push_back(items);
+    shuffle(items, task);
+  }
+
+  void runGroups(std::size_t items, const Task &task) const override
+  {
+    groups.push_back(items);
+    shuffle(items, task);
+  }
+
+private:
+  void shuffle(std::size_t items, const Task &task) const
+  {
     const WorkPartition partition(items, workers);
     std::vector<std::size_t> order(partition.size());
     std::iota(order.begin(), order.end(), std::size_t{0});
@@ -101,7 +113,7 @@ void checkGravity(std::vector<Body> bodies, std::size_t workers)
   tree.updateAccelerations(bodies, executor);
   check(executor.batches == std::vector{bodies.size()}, "Missing gravity work");
   checkBodies(bodies, expected);
-  tree.updateAccelerations(parallel, GravityExecutor(workers, 0));
+  tree.updateAccelerations(parallel, ParallelExecutor(workers, 0));
   checkBodies(parallel, expected);
 }
 
@@ -118,6 +130,15 @@ void checkClusters(std::size_t workers)
   auto expected = sim.bodies;
   auto reference = sim;
   reference.handleCollisions();
+  const ParallelExecutor pool(workers);
+  for (int repeat = 0; repeat < 2; ++repeat)
+  {
+    auto parallel = sim;
+    parallel.handleCollisions(pool);
+    checkBodies(parallel.bodies, reference.bodies);
+    check(parallel.acceleration_body_count == 0,
+          "Parallel correction left stale gravity");
+  }
   check(reference.bodies[1].velocity.x < 0 &&
             reference.bodies[5].velocity.x > 0,
         "Independent pair lost its rebound");
@@ -133,10 +154,55 @@ void checkClusters(std::size_t workers)
           "Cache changed mid-solve");
   };
   sim.handleCollisions(executor);
-  check(executor.batches == std::vector<std::size_t>{3},
+  check(executor.groups == std::vector<std::size_t>{3},
         "Expected three clusters");
   checkBodies(sim.bodies, reference.bodies);
   check(sim.acceleration_body_count == 0, "Moved source left stale gravity");
+}
+
+void checkDenseCluster(std::size_t workers)
+{
+  // The middle component has 4,753 contacts split across uneven blocks.
+  Simulation sim{{Body({-10, 0}, {1, 0}), Body({-9, 0}, {-1, 0})}};
+  for (int i = 0; i < 98; ++i)
+  {
+    const float x = (2 * i - 97) / 128.0f;
+    sim.bodies.emplace_back(Vec2{x, 0}, Vec2{-x, -0.0f});
+  }
+  for (float x : {10.0f, 20.0f})
+  {
+    sim.bodies.emplace_back(Vec2{x, 0}, Vec2{1, 0});
+    sim.bodies.emplace_back(Vec2{x + 1, 0}, Vec2{-1, 0});
+  }
+  sim.attract();
+  auto impact = sim;
+  impact.handleCollisions();
+  check(impact.bodies[2].velocity.x < 0, "Dense cluster lost its rebound");
+  auto reference = sim;
+  reference.update();
+
+  ShuffledExecutor shuffled(workers);
+  auto reordered = sim;
+  reordered.update(shuffled);
+  checkBodies(reordered.bodies, reference.bodies);
+  const auto &groups = shuffled.groups;
+  check(groups.size() > 3 && groups.front() == 1 && groups.back() == 2 &&
+            std::all_of(groups.begin() + 1, groups.end() - 1,
+                        [](auto count) { return count == 9; }),
+        "Expected independent batches around the dense sweeps");
+  check(shuffled.batches == std::vector{sim.bodies.size(), sim.bodies.size()},
+        "Position corrections require both gravity passes");
+
+  const ParallelExecutor pool(workers);
+  for (int repeat = 0; repeat < 2; ++repeat)
+  {
+    auto parallel = sim;
+    parallel.handleCollisions(pool);
+    checkBodies(parallel.bodies, impact.bodies);
+    parallel = sim;
+    parallel.update(pool);
+    checkBodies(parallel.bodies, reference.bodies);
+  }
 }
 
 void checkReplay(const std::vector<Body> &initial)
@@ -152,7 +218,7 @@ void checkReplay(const std::vector<Body> &initial)
   for (std::size_t workers : {1, 2, 4, 8})
   {
     const SerialExecutor serial(workers);
-    const GravityExecutor gravity(workers, 0);
+    const ParallelExecutor pool(workers, 0);
     ShuffledExecutor executor(workers);
     for (int repeat = 0; repeat < 2; ++repeat)
     {
@@ -162,9 +228,10 @@ void checkReplay(const std::vector<Body> &initial)
       for (std::size_t step = 0; step < steps.size(); ++step)
       {
         executor.batches.clear();
+        executor.groups.clear();
         ordered.update(serial);
         shuffled.update(executor);
-        parallel.update(gravity);
+        parallel.update(pool);
         checkBodies(ordered.bodies, steps[step]);
         checkBodies(shuffled.bodies, steps[step]);
         checkBodies(parallel.bodies, steps[step]);
@@ -172,7 +239,7 @@ void checkReplay(const std::vector<Body> &initial)
         {
           const auto &batches = executor.batches;
           check(batches == std::vector{initial.size(), initial.size()},
-                "Expected only the two gravity passes");
+                "Expected two gravity passes");
         }
       }
     }
@@ -195,6 +262,7 @@ int main()
     checkGravity({Body({0, 0}, {}), Body({0x1p-120f, 0}, {}), Body({1, 0}, {})},
                  workers);
     checkClusters(workers);
+    checkDenseCluster(workers);
   }
   checkReplay({});
   checkReplay({Body({1, 0}, {-0.0f, 1})});

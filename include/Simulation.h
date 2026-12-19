@@ -20,7 +20,7 @@ public:
   Quadtree qtree = Quadtree(theta * theta, epsilon *epsilon);
   std::size_t acceleration_body_count = 0;
 
-  void update(const WorkExecutor &gravity = SerialExecutor{});
+  void update(const WorkExecutor &executor = SerialExecutor{});
   void updatePositions();
   void attract(const WorkExecutor &executor = SerialExecutor{});
   void updateVelocities();

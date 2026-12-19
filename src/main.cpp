@@ -2,7 +2,7 @@
 #include <cstdint>
 
 #include "FixedStepScheduler.h"
-#include "GravityExecutor.h"
+#include "ParallelExecutor.h"
 #include "Renderer.h"
 #include "Simulation.h"
 
@@ -19,7 +19,7 @@ int main()
   window.setKeyRepeatEnabled(false);
 
   Simulation simulation;
-  GravityExecutor gravity;
+  ParallelExecutor pool;
   Renderer renderer(window.getSize(), simulation);
   FixedStepScheduler scheduler;
 
@@ -47,7 +47,7 @@ int main()
       renderer.handleEvent(event);
     }
 
-    scheduler.advance([&] { simulation.update(gravity); });
+    scheduler.advance([&] { simulation.update(pool); });
     window.clear();
     renderer.update(window);
     window.display();

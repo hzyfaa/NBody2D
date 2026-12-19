@@ -10,15 +10,15 @@
 #include <tuple>
 #include <vector>
 
-void Simulation::update(const WorkExecutor &gravity)
+void Simulation::update(const WorkExecutor &executor)
 {
-  handleCollisions();
+  handleCollisions(executor);
   // Startup, spawns and contact corrections need gravity before the drift.
   if (acceleration_body_count != bodies.size())
-    attract(gravity);
+    attract(executor);
 
   updatePositions();
-  attract(gravity);
+  attract(executor);
   updateVelocities();
 };
 
@@ -144,9 +144,40 @@ bool finishTwoContacts(std::vector<ContactBody> &state, const Contact &a,
   return true;
 }
 
-// Project onto non-closing velocities with nonnegative accumulated impulses.
-bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
+// Only the contacts change while every range reads the same velocities.
+double updateImpulses(std::span<const ContactBody> state,
+                      std::span<Contact> contacts)
 {
+  double residual = 0.0;
+  for (Contact &contact : contacts)
+  {
+    const auto &a = state[contact.i];
+    const auto &b = state[contact.j];
+    const Vec2 n = contact.normal;
+    const double speed = (b.vx - a.vx) * n.x + (b.vy - a.vy) * n.y;
+    // A loaded contact must also release any excess impulse.
+    residual =
+        std::max(residual, contact.impulse > 0.0 ? std::abs(speed) : -speed);
+    contact.change = std::max(-contact.impulse, -speed * contact.weight);
+    contact.impulse += contact.change;
+  }
+  return residual;
+}
+
+// Start with enough blocks for all eight default workers.
+constexpr std::size_t contacts_per_block = 512;
+constexpr std::size_t large_cluster_contacts = 8 * contacts_per_block;
+
+// Project onto non-closing velocities with nonnegative accumulated impulses.
+bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts,
+              const WorkExecutor *executor)
+{
+  const WorkPartition blocks(contacts.size(),
+                             contacts.size() / contacts_per_block);
+  std::vector<double> maxima;
+  if (executor && contacts.size() >= large_cluster_contacts)
+    maxima.resize(blocks.size());
+
   constexpr int max_sweeps = 1024;
   double tolerance = 0.0;
   for (Contact &contact : contacts)
@@ -154,18 +185,23 @@ bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
 
   for (int sweep = 0;; ++sweep)
   {
-    double residual = 0.0;
-    for (Contact &contact : contacts)
+    double residual;
+    if (maxima.empty())
+      residual = updateImpulses(state, contacts);
+    else
     {
-      const auto &a = state[contact.i];
-      const auto &b = state[contact.j];
-      const Vec2 n = contact.normal;
-      const double speed = (b.vx - a.vx) * n.x + (b.vy - a.vy) * n.y;
-      // A loaded contact must also release any excess impulse.
-      residual =
-          std::max(residual, contact.impulse > 0.0 ? std::abs(speed) : -speed);
-      contact.change = std::max(-contact.impulse, -speed * contact.weight);
-      contact.impulse += contact.change;
+      executor->runGroups(
+          blocks.size(),
+          [&](WorkRange range)
+          {
+            for (auto id = range.first; id < range.first + range.count; ++id)
+            {
+              const auto [first, count] = blocks[id];
+              maxima[id] = updateImpulses(
+                  state, std::span(contacts).subspan(first, count));
+            }
+          });
+      residual = *std::ranges::max_element(maxima);
     }
     if (sweep == 0)
       tolerance = 1e-10 * std::max(1.0, residual);
@@ -175,7 +211,7 @@ bool compress(std::vector<ContactBody> &state, std::vector<Contact> &contacts)
       return contacts.size() == 2 &&
              finishTwoContacts(state, contacts[0], contacts[1], tolerance);
 
-    // Every contact above reads the same velocity snapshot.
+    // Shared endpoints require the original order of impulse additions.
     for (const Contact &contact : contacts)
     {
       auto &a = state[contact.i];
@@ -211,10 +247,16 @@ Vec2 separationNormal(const Body &a, const Body &b, bool isolated, bool first)
   return {positive ? 1.0f : -1.0f, 0.0f};
 }
 
+struct Cluster
+{
+  WorkRange members;
+  bool large;
+};
+
 struct Clusters
 {
   std::vector<std::size_t> members;
-  std::vector<WorkRange> ranges;
+  std::vector<Cluster> ranges;
 };
 
 Clusters collectClusters(std::vector<ContactBody> &state)
@@ -229,11 +271,14 @@ Clusters collectClusters(std::vector<ContactBody> &state)
       continue;
 
     const auto first = members.size();
+    std::size_t links = 0;
     state[i].visited = true;
     members.push_back(i);
     for (std::size_t k = first; k < members.size(); ++k)
     {
-      for (const Neighbor &neighbor : state[members[k]].neighbors)
+      const auto &neighbors = state[members[k]].neighbors;
+      links += neighbors.size();
+      for (const Neighbor &neighbor : neighbors)
       {
         if (!state[neighbor.index].visited)
         {
@@ -242,14 +287,17 @@ Clusters collectClusters(std::vector<ContactBody> &state)
         }
       }
     }
-    clusters.ranges.push_back({first, members.size() - first});
+    // Each pair contributes two links, including coincident centers.
+    clusters.ranges.push_back(
+        {{first, members.size() - first}, links / 2 >= large_cluster_contacts});
   }
   return clusters;
 }
 
 void solveCluster(std::span<const std::size_t> cluster,
                   std::vector<ContactBody> &state, std::vector<Body> &bodies,
-                  float correction, float restitution)
+                  float correction, float restitution,
+                  const WorkExecutor *executor)
 {
   std::vector<Contact> contacts;
   for (const auto i : cluster)
@@ -304,7 +352,7 @@ void solveCluster(std::span<const std::size_t> cluster,
   }
 
   // Keep the last compressed velocities without rebound on failure.
-  if (compress(state, contacts) && restitution != 0.0f)
+  if (compress(state, contacts, executor) && restitution != 0.0f)
   {
     for (const auto i : cluster)
     {
@@ -313,7 +361,7 @@ void solveCluster(std::span<const std::size_t> cluster,
       body.vy += restitution * (body.vy - bodies[i].velocity.y);
     }
     // Rebound can close a previously separating contact. Do not bounce twice.
-    compress(state, contacts);
+    compress(state, contacts, executor);
   }
 
   for (const auto i : cluster)
@@ -347,19 +395,39 @@ void Simulation::handleCollisions(const WorkExecutor &executor)
   for (auto &body : state)
     std::ranges::sort(body.neighbors, {}, &Neighbor::index);
 
-  // Only whole clusters own disjoint bodies. Keep each solve in contact order.
   const auto clusters = collectClusters(state);
-  const auto solve = [&](WorkRange range)
+  const auto solve = [&](WorkRange range, const WorkExecutor *inner)
   {
-    for (const auto [first, count] :
-         std::span(clusters.ranges).subspan(range.first, range.count))
-    {
-      const auto cluster = std::span(clusters.members).subspan(first, count);
-      solveCluster(cluster, state, bodies, position_correction,
-                   response_coefficient);
-    }
+    const auto cluster =
+        std::span(clusters.members).subspan(range.first, range.count);
+    solveCluster(cluster, state, bodies, position_correction,
+                 response_coefficient, inner);
   };
-  executor.run(clusters.ranges.size(), solve);
+
+  // Keep independent solves in batches between large clusters. Dispatch
+  // a large cluster's sweeps from the caller, never from a pool worker.
+  std::size_t first = 0;
+  for (std::size_t i = 0; i <= clusters.ranges.size(); ++i)
+  {
+    const bool end = i == clusters.ranges.size();
+    if (!end && !clusters.ranges[i].large)
+      continue;
+
+    if (i > first)
+    {
+      const auto solveBatch = [&](WorkRange range)
+      {
+        for (const auto &cluster :
+             std::span(clusters.ranges)
+                 .subspan(first + range.first, range.count))
+          solve(cluster.members, nullptr);
+      };
+      executor.runGroups(i - first, solveBatch);
+    }
+    if (!end)
+      solve(clusters.ranges[i].members, &executor);
+    first = i + 1;
+  }
 
   // A moved source changes gravity even for bodies outside its cluster.
   for (std::size_t i = 0; i < state.size(); ++i)
