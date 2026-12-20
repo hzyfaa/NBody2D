@@ -51,10 +51,29 @@ void checkBatch(Quadtree &tree, std::vector<Body> &targets)
           "Batch and single-target accelerations differ");
   }
 }
+
+void checkEmptyLeaves(float x, float epsilon_sq)
+{
+  std::vector<Body> bodies = {Body({x, 0}, {}), Body({1, 0}, {})};
+  Quadtree tree(0.25f, epsilon_sq);
+  build(tree, bodies);
+  checkBatch(tree, bodies);
+
+  // Only the other unit mass contributes, even near the empty leaves' origin.
+  const double distance = 1.0 - x;
+  const double expected = 1.0 / (distance * distance + epsilon_sq);
+  check(std::abs(bodies[0].acceleration.x - expected) < 1e-7 &&
+            std::abs(bodies[1].acceleration.x + expected) < 1e-7 &&
+            bodies[0].acceleration.y == 0 && bodies[1].acceleration.y == 0,
+        "Empty leaves changed the two-body acceleration");
+}
 } // namespace
 
 int main()
 {
+  checkEmptyLeaves(1e-25f, 0.1f * 0.1f); // Squared distance rounds to zero.
+  checkEmptyLeaves(1e-17f, 0.0f);        // Only the denominator rounds to zero.
+
   Quadtree tree(0.25f, 0.01f);
   std::vector<Body> targets = {Body({4, -0.0f}, {1, -2}), Body({0, 0}, {})};
   targets.front().prev_acceleration = {3, -4};
