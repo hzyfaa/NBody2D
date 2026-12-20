@@ -317,6 +317,23 @@ void checkHits()
   check(!renderer.selectedBody(), "empty scene");
 }
 
+void checkFirstLaunch()
+{
+  Simulation simulation{.bodies = {}};
+  Renderer renderer({700, 700}, simulation);
+  selectAt(renderer, 350, 350);
+  check(!renderer.selectedBody() && simulation.bodies.empty(), "empty start");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 350, 350);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 410, 350);
+  check(simulation.bodies.size() == 1, "first launch");
+  simulation.update();
+  selectAt(renderer, 351, 350);
+  check(renderer.selectedBody() == &simulation.bodies.front() &&
+            renderer.selectedBody()->position == Vec2(1, 0),
+        "first body moves and can be selected");
+}
+
 void checkGestures()
 {
   Simulation simulation{.bodies = {Body({}, {})}};
@@ -353,6 +370,7 @@ int main()
   checkFocusLoss(false);
   checkFocusLoss(true);
   checkHits();
+  checkFirstLaunch();
   checkGestures();
   return EXIT_SUCCESS;
 }

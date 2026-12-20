@@ -1,13 +1,21 @@
 #include <SFML/Graphics.hpp>
 #include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <span>
 
 #include "FixedStepScheduler.h"
 #include "ParallelExecutor.h"
 #include "Renderer.h"
-#include "Simulation.h"
+#include "Startup.h"
 
-int main()
+int main(int argc, char *argv[])
 {
+  auto simulation =
+      startupSimulation(std::span(argv, argc).subspan(1), std::cerr);
+  if (!simulation)
+    return EXIT_FAILURE;
+
   constexpr uint32_t width = 700;
   constexpr uint32_t height = 700;
   constexpr uint32_t fps = 60;
@@ -18,9 +26,8 @@ int main()
   window.setFramerateLimit(fps);
   window.setKeyRepeatEnabled(false);
 
-  Simulation simulation;
   ParallelExecutor pool;
-  Renderer renderer(window.getSize(), simulation);
+  Renderer renderer(window.getSize(), *simulation);
   FixedStepScheduler scheduler;
 
   // *** main loop ***
@@ -47,7 +54,12 @@ int main()
       renderer.handleEvent(event);
     }
 
-    scheduler.advance([&] { simulation.update(pool); });
+    scheduler.advance(
+        [&]
+        {
+          if (!simulation->bodies.empty())
+            simulation->update(pool);
+        });
     window.clear();
     renderer.update(window);
     window.display();
