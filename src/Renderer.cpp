@@ -9,6 +9,14 @@
 
 namespace
 {
+const sf::Font *bodyFont()
+{
+  static sf::Font font;
+  static const bool loaded =
+      font.loadFromMemory(body_info_font, sizeof(body_info_font));
+  return loaded ? &font : nullptr;
+}
+
 std::vector<sf::Vector2f> makeCircleStrip()
 {
   const sf::CircleShape circle(1.0f);
@@ -41,14 +49,28 @@ void Renderer::handleEvent(const sf::Event &event)
     return;
   }
 
-  if (event.type == sf::Event::KeyPressed ||
-      event.type == sf::Event::KeyReleased)
+  const bool key_event = event.type == sf::Event::KeyPressed ||
+                         event.type == sf::Event::KeyReleased;
+  const bool pressed = event.type == sf::Event::KeyPressed;
+  if (key_event && event.key.code == sf::Keyboard::LShift)
+    left_shift = pressed;
+  if (key_event && event.key.code == sf::Keyboard::RShift)
+    right_shift = pressed;
+
+  if (editingLaunch())
   {
-    const bool pressed = event.type == sf::Event::KeyPressed;
-    if (event.key.code == sf::Keyboard::LShift)
-      left_shift = pressed;
-    else if (event.key.code == sf::Keyboard::RShift)
-      right_shift = pressed;
+    launch_panel.handleEvent(event);
+    return;
+  }
+
+  if (key_event)
+  {
+    if (pressed && event.key.code == sf::Keyboard::B)
+    {
+      pan_anchor.reset();
+      drag_start.reset();
+      launch_panel.show();
+    }
     else if (pressed && event.key.code == sf::Keyboard::Escape)
       selected_index.reset();
     else if (pressed && event.key.code == sf::Keyboard::F)
@@ -110,7 +132,8 @@ void Renderer::handleEvent(const sf::Event &event)
   else if (drag_start)
   {
     const Vec2 position = camera.screenToWorld(cursor);
-    simulation.bodies.emplace_back(*drag_start, position - *drag_start);
+    simulation.bodies.emplace_back(launch_panel.mass(), launch_panel.radius(),
+                                   *drag_start, position - *drag_start);
     drag_start.reset();
   }
 }
@@ -162,6 +185,11 @@ void Renderer::update(sf::RenderWindow &window)
     drawSelection(window, *body);
   if (drag_start)
     drawSpawnPreview(window);
+  if (editingLaunch())
+  {
+    if (const auto *font = bodyFont())
+      launch_panel.draw(window, *font);
+  }
 }
 
 void Renderer::drawBodies(sf::RenderWindow &window)
@@ -195,10 +223,8 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   ring.setOutlineThickness(2.0f);
   window.draw(ring);
 
-  static sf::Font font;
-  static const bool loaded =
-      font.loadFromMemory(body_info_font, sizeof(body_info_font));
-  if (!loaded)
+  const auto *font = bodyFont();
+  if (!font)
     return;
 
   constexpr unsigned size = 22;
@@ -209,10 +235,10 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   if (panel.getGlobalBounds().intersects(ring.getGlobalBounds()))
     panel.setPosition(margin, window.getSize().y - panel.getSize().y - margin);
 
-  sf::Text labels("Mass\nRadius\nPosition\nVelocity", font, size);
+  sf::Text labels("Mass\nRadius\nPosition\nVelocity", *font, size);
   labels.setFillColor(sf::Color(146, 215, 235));
   labels.setPosition(panel.getPosition() + sf::Vector2f(14, 6));
-  sf::Text values(formatBodyValues(body), font, size);
+  sf::Text values(formatBodyValues(body), *font, size);
   values.setPosition(labels.getPosition() + sf::Vector2f(100, 0));
   window.draw(panel);
   window.draw(labels);
@@ -232,7 +258,7 @@ void Renderer::drawSpawnPreview(sf::RenderWindow &window) const
 
   window.draw(line);
 
-  const float radius = camera.scale();
+  const float radius = launch_panel.radius() * camera.scale();
   sf::CircleShape shape(radius);
   shape.setOrigin(radius, radius);
   shape.setPosition(start.x, start.y);

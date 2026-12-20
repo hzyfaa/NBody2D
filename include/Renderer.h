@@ -1,6 +1,7 @@
 #ifndef RENDERER_H
 #define RENDERER_H
 #include "Camera.h"
+#include "LaunchPanel.h"
 #include "Simulation.h"
 #include <SFML/Graphics.hpp>
 #include <cstddef>
@@ -12,12 +13,14 @@ class Renderer
 {
 public:
   Renderer(sf::Vector2u t_size, Simulation &t_simulation)
-      : simulation(t_simulation), camera(Vec2(t_size.x, t_size.y))
+      : simulation(t_simulation), camera(Vec2(t_size.x, t_size.y)),
+        launch_panel(t_size)
   {
   }
 
   void resetCamera();
   void handleEvent(const sf::Event &event);
+  [[nodiscard]] bool editingLaunch() const { return launch_panel.isOpen(); }
   [[nodiscard]] const Body *selectedBody() const;
   [[nodiscard]] static std::string formatBodyValues(const Body &body);
   void update(sf::RenderWindow &window);
@@ -25,6 +28,7 @@ public:
 private:
   Simulation &simulation;
   Camera camera;
+  LaunchPanel launch_panel;
   std::optional<Vec2> drag_start;
   std::optional<Vec2> pan_anchor;
   bool left_shift = false;

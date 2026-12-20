@@ -72,6 +72,31 @@ bool checkPause()
   return passed;
 }
 
+bool checkSuspension()
+{
+  Scheduler scheduler;
+  scheduler.setSuspended(true);
+  scheduler.togglePause();
+  scheduler.requestStep();
+  bool passed = scheduler.isPaused() && checkFrame(scheduler, "editing", 1h, 0);
+  scheduler.setSuspended(false);
+  passed &= !scheduler.isPaused();
+  passed &= checkFrame(scheduler, "no catch-up after editing", 0ns, 0);
+  passed &= checkFrame(scheduler, "running after editing", 17ms, 1);
+
+  scheduler.togglePause();
+  scheduler.requestStep();
+  scheduler.setSuspended(true);
+  scheduler.requestStep();
+  passed &= checkFrame(scheduler, "block queued steps", 1h, 0);
+  scheduler.setSuspended(false);
+  passed &= scheduler.isPaused();
+  passed &= checkFrame(scheduler, "still manually paused", 1s, 0);
+  scheduler.requestStep();
+  passed &= checkFrame(scheduler, "step after editing", 0ns, 1);
+  return passed;
+}
+
 template <int fps> bool checkRate()
 {
   using Frame = std::chrono::duration<int, std::ratio<1, fps>>;
@@ -128,6 +153,7 @@ int main()
   passed &= checkFrame(jitter, "excess tick dropped", 0ns, 0);
 
   passed &= checkPause();
+  passed &= checkSuspension();
   passed &= checkRate<30>();
   passed &= checkRate<60>();
   passed &= checkRate<144>();

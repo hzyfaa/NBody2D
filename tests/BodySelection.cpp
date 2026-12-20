@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 
 namespace
 {
@@ -334,6 +335,115 @@ void checkFirstLaunch()
         "first body moves and can be selected");
 }
 
+void checkLaunchSettings()
+{
+  Simulation simulation{.bodies = {Body({}, {})}};
+  Renderer renderer({700, 700}, simulation);
+  auto press = [&](sf::Keyboard::Key code)
+  { key(renderer, sf::Event::KeyPressed, code); };
+  auto type = [&](std::string_view text)
+  {
+    for (char c : text)
+    {
+      sf::Event event{};
+      event.type = sf::Event::TextEntered;
+      event.text.unicode = c;
+      renderer.handleEvent(event);
+    }
+  };
+  auto click = [&](int x, int y)
+  {
+    button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, x, y);
+    button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, x, y);
+  };
+
+  selectAt(renderer, 350, 350);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 50, 50);
+  press(sf::Keyboard::B);
+  type("b");
+  click(50, 50);
+  type("99");
+  press(sf::Keyboard::Escape);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 50, 50);
+  check(!renderer.editingLaunch() && simulation.bodies.size() == 1 &&
+            renderer.selectedBody() == &simulation.bodies.front(),
+        "opening cancels drag and Escape keeps selection");
+  click(20, 20);
+  check(simulation.bodies.back().mass == 1 &&
+            simulation.bodies.back().radius == 1,
+        "cancel preserves defaults");
+
+  press(sf::Keyboard::B);
+  for (auto invalid : {"0", "-1", "0.001", "1000001", "2.1.2", "1e99"})
+  {
+    type(invalid);
+    press(sf::Keyboard::Enter);
+    check(renderer.editingLaunch(), "invalid mass");
+  }
+  type("125");
+  press(sf::Keyboard::Backspace);
+  type(".5");
+  press(sf::Keyboard::Tab);
+  press(sf::Keyboard::Backspace);
+  press(sf::Keyboard::Enter);
+  check(renderer.editingLaunch(), "empty radius");
+  type("101");
+  click(440, 465);
+  check(renderer.editingLaunch(), "invalid radius");
+  type("3.5");
+  sf::Event event{};
+  event.type = sf::Event::LostFocus;
+  renderer.handleEvent(event);
+  check(renderer.editingLaunch(), "focus loss keeps draft");
+  click(440, 465);
+  check(!renderer.editingLaunch() && simulation.bodies.size() == 2,
+        "Apply never launches");
+
+  event.type = sf::Event::MouseWheelScrolled;
+  event.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 350, 350};
+  renderer.handleEvent(event);
+  press(sf::Keyboard::B);
+  renderer.handleEvent(event);
+  type("100");
+  click(320, 370);
+  type("0");
+  press(sf::Keyboard::Enter);
+  check(renderer.editingLaunch(), "zero radius");
+  click(250, 465);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 370, 370);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 410, 310);
+  const auto &body = simulation.bodies.back();
+  check(simulation.bodies.size() == 3 && body.mass == 12.5f &&
+            body.radius == 3.5f && body.position == Vec2(10, -10) &&
+            body.velocity == Vec2(20, 30),
+        "atomic settings and world launch at zoom");
+  check(renderer.selectedBody() == &simulation.bodies.front() &&
+            renderer.selectedBody()->mass == 1 &&
+            renderer.selectedBody()->radius == 1,
+        "selected body unchanged after new launches");
+
+  press(sf::Keyboard::B);
+  type("1e6");
+  press(sf::Keyboard::Tab);
+  type("0.1");
+  press(sf::Keyboard::Enter);
+  click(600, 600);
+  check(simulation.bodies.back().mass == 1e6f &&
+            simulation.bodies.back().radius == 0.1f,
+        "keyboard apply at limits");
+
+  press(sf::Keyboard::B);
+  press(sf::Keyboard::LShift);
+  press(sf::Keyboard::Escape);
+  click(350, 350);
+  check(simulation.bodies.size() == 4, "Shift held across panel exit selects");
+  press(sf::Keyboard::B);
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::LShift);
+  press(sf::Keyboard::Escape);
+  click(120, 120);
+  check(simulation.bodies.size() == 5, "Shift released in panel allows launch");
+}
+
 void checkGestures()
 {
   Simulation simulation{.bodies = {Body({}, {})}};
@@ -371,6 +481,7 @@ int main()
   checkFocusLoss(true);
   checkHits();
   checkFirstLaunch();
+  checkLaunchSettings();
   checkGestures();
   return EXIT_SUCCESS;
 }

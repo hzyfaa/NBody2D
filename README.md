@@ -60,16 +60,19 @@ with an error before the window opens.
 
 ### Controls
 
+- Press **B** to set the mass and radius of future launches. The panel pauses the simulation and cancels any drag. Existing bodies and the selection stay unchanged.
+- Click a field or press **Tab** to switch fields. Type to replace the highlighted number. Mass accepts 0.01 to 1,000,000 and radius accepts 0.1 to 100. Both start at 1.
+- Choose **Apply** (**Enter**) to keep both values for this session or **Cancel** (**Escape**) to discard changes. Either restores the previous pause state. Switching away from the window keeps the panel and draft open.
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
 - Hold **Shift** and left-click a body to select it. A cyan ring follows the body.
-- Press **Escape** or Shift-click empty space to clear the selection. **Escape** leaves the camera and any pan or launch drag unchanged. You can select and clear while paused.
+- With the panel closed, press **Escape** or Shift-click empty space to clear the selection. **Escape** leaves the camera and any pan or launch drag unchanged. You can select and clear while paused.
 - The read-only panel shows the selected body's mass, radius, position (x, y) and velocity (x, y) in simulation units. While paused, the values stay fixed through camera changes and update on each single step.
 - Scroll up or down to zoom around the cursor (¼× to 16×).
 - Drag with the right mouse button to move the scene with the cursor.
 - Press **F** to end a pan and center the selected body once at the current zoom, even if it's offscreen. Without a selection, **F** does nothing.
 - Press **R** to end a pan and return to the origin at 1× zoom. All camera controls work while paused.
-- Drag with the left mouse button to preview a launch. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
+- Drag with the left mouse button to preview a launch at the configured radius. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
 - Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.
 - Losing window focus cancels a pending launch and ends any pan. Your selection, camera position and zoom stay unchanged.
 
