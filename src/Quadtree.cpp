@@ -11,6 +11,10 @@ namespace
 {
 Vec2 contribution(Vec2 d, float d_sq, float mass, float epsilon_sq)
 {
+  // Empty leaves exert no force even when the denominator underflows.
+  if (mass == 0.0f)
+    return {};
+
   const float denom = (d_sq + epsilon_sq) * std::sqrt(d_sq);
   const float scale =
       (denom == 0) ? std::numeric_limits<float>::max() : (mass / denom);
