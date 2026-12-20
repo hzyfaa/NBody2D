@@ -38,20 +38,21 @@ int main(int argc, char *argv[])
     {
       if (event.type == sf::Event::Closed)
         return 0;
-      if (event.type == sf::Event::KeyPressed)
+      const bool was_paused = scheduler.isPaused();
+      if (!renderer.editingLaunch() && event.type == sf::Event::KeyPressed)
       {
         if (event.key.code == sf::Keyboard::Space)
-        {
           scheduler.togglePause();
-          window.setTitle(scheduler.isPaused() ? "N-Body Simulation (Paused)"
-                                               : "N-Body Simulation");
-        }
         else if (event.key.code == sf::Keyboard::Period)
           scheduler.requestStep();
         else if (event.key.code == sf::Keyboard::R)
           renderer.resetCamera();
       }
       renderer.handleEvent(event);
+      scheduler.setSuspended(renderer.editingLaunch());
+      if (scheduler.isPaused() != was_paused)
+        window.setTitle(scheduler.isPaused() ? "N-Body Simulation (Paused)"
+                                             : "N-Body Simulation");
     }
 
     scheduler.advance(

@@ -76,7 +76,8 @@ if(BUILD_TESTING)
   target_link_libraries(ParallelExecutor PRIVATE Threads::Threads)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)
-    add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp src/Renderer.cpp)
+    add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp
+                   src/Renderer.cpp src/LaunchPanel.cpp)
     target_include_directories(${test_name} PRIVATE
       include "${CMAKE_CURRENT_BINARY_DIR}/generated"
     )

@@ -9,31 +9,46 @@ template <typename Clock = std::chrono::steady_clock> class FixedStepScheduler
   typename Clock::time_point previous = Clock::now();
   std::chrono::nanoseconds remainder{};
   bool paused = false;
+  bool suspended = false;
   unsigned pending_steps = 0;
 
+  void resetClock()
+  {
+    previous = Clock::now();
+    remainder = {};
+    pending_steps = 0;
+  }
+
 public:
-  bool isPaused() const { return paused; }
+  bool isPaused() const { return paused || suspended; }
+
+  // Modal input temporarily blocks updates without changing manual pause.
+  void setSuspended(bool value)
+  {
+    if (suspended && !value)
+      resetClock();
+    suspended = value;
+  }
 
   void togglePause()
   {
+    if (suspended)
+      return;
     paused = !paused;
     if (!paused)
-    {
-      // Resume with a full tick to wait, even if no frames ran while paused.
-      previous = Clock::now();
-      remainder = {};
-      pending_steps = 0;
-    }
+      resetClock();
   }
 
   void requestStep()
   {
-    if (paused)
+    if (paused && !suspended)
       ++pending_steps;
   }
 
   template <typename Update> void advance(Update update)
   {
+    if (suspended)
+      return;
     if (paused)
     {
       if (pending_steps > 0)
