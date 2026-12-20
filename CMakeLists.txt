@@ -72,7 +72,7 @@ if(BUILD_TESTING)
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
   target_sources(ParallelExecutor PRIVATE src/ParallelExecutor.cpp)
-  target_sources(Scenarios PRIVATE src/Scenarios.cpp)
+  target_sources(Scenarios PRIVATE src/Scenarios.cpp src/Startup.cpp)
   target_link_libraries(ParallelExecutor PRIVATE Threads::Threads)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)

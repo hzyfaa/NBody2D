@@ -1,4 +1,5 @@
 #include "Scenarios.h"
+#include "Startup.h"
 
 #include <algorithm>
 #include <array>
@@ -8,8 +9,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <numbers>
+#include <sstream>
 #include <stdexcept>
 #include <vector>
 
@@ -77,6 +80,43 @@ bool identical(const Bodies &a, const Bodies &b)
     if (std::bit_cast<Bits>(a[i]) != std::bit_cast<Bits>(b[i]))
       return false;
   return true;
+}
+
+void checkStartup()
+{
+  using Arguments = std::initializer_list<const char *>;
+  auto launches = [](Arguments args, const Bodies &expected)
+  {
+    std::ostringstream errors;
+    const auto simulation = startupSimulation(args, errors);
+    check(simulation && identical(simulation->bodies, expected),
+          "Unexpected startup bodies");
+    check(errors.str().empty(), "Valid startup printed an error");
+  };
+  launches({}, Simulation{}.bodies);
+  launches({"--scenario", "disc"}, Scenarios::disc(500, 42));
+  launches({"--scenario", "binary"}, Scenarios::circularBinary());
+  launches({"--scenario", "cloud"}, Scenarios::collapsingCloud(500, 42));
+  launches({"--scenario", "encounter"}, Scenarios::discEncounter(500, 42));
+  launches({"--scenario", "empty"}, {});
+
+  auto invalid = [](Arguments args)
+  {
+    std::ostringstream errors;
+    check(!startupSimulation(args, errors), "Invalid startup accepted");
+    check(errors.str() ==
+              "Usage: NBody [--scenario NAME]\n"
+              "Valid scenarios: disc binary cloud encounter empty\n",
+          "Incorrect startup usage");
+  };
+  invalid({"--scenario"});
+  invalid({"--scenario", ""});
+  invalid({"--scenario", "spiral"});
+  invalid({"--scenario", "unknown"});
+  invalid({"--scenario", "disc", "--scenario", "binary"});
+  invalid({"--scenario", "empty", "extra"});
+  invalid({"--other", "disc"});
+  invalid({"disc"});
 }
 
 void checkReplay()
@@ -283,6 +323,7 @@ void checkEncounter()
 
 int main()
 {
+  checkStartup();
   checkInputs();
   checkReplay();
   for (std::size_t count : {1u, 2u, 3u, 24u, 25u, 26u, 27u, 28u, 500u})

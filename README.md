@@ -42,6 +42,24 @@ Interactive 2D N-body simulation built using C++ and SFML
     ```
 
 ## Usage
+
+Run `./build/bin/NBody` without arguments to start the 500-body spiral
+with seed 42. To choose a different starting scene, use one of these commands.
+
+| Command | Starting scene |
+| --- | --- |
+| `./build/bin/NBody --scenario disc` | 500-body rotating disc with automatic outer radius |
+| `./build/bin/NBody --scenario binary` | Two equal masses in a circular orbit |
+| `./build/bin/NBody --scenario cloud` | 500 bodies collapsing from rest |
+| `./build/bin/NBody --scenario encounter` | Two approaching discs with 250 bodies each |
+| `./build/bin/NBody --scenario empty` | No bodies. Left-drag and release to launch the first one. |
+
+The randomized scenes use seed 42. The spiral is available only by
+omitting the option. Invalid arguments print the valid names and exit
+with an error before the window opens.
+
+### Controls
+
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
 - Hold **Shift** and left-click a body to select it. A cyan ring follows the body.
@@ -57,24 +75,24 @@ Interactive 2D N-body simulation built using C++ and SFML
 
 ## Reproducible scenarios
 
-The app starts with a 500-body spiral using seed 42. Construct a new
-simulation in C++ with any of these initial states. Randomized generators
-take a total body count and a 32-bit seed. Each call starts its own random
-sequence. Identical inputs reproduce the same ordered bodies on the same
-build.
+Construct a new simulation in C++ with any of these initial states.
+Randomized generators take a total body count and a 32-bit seed.
+Each call starts its own random sequence. Identical inputs reproduce
+the same ordered bodies on the same build.
 
 ```cpp
 #include "Simulation.h"
 
 Simulation spiral{Scenarios::spiral(500, 42, 5, 0.4f)};
-Simulation disc{Scenarios::disc(500, 42, 120.0f)};
+Simulation disc{Scenarios::disc(500, 42)};
 Simulation binary{Scenarios::circularBinary()};
 Simulation cloud{Scenarios::collapsingCloud(500, 42)};
 Simulation encounter{Scenarios::discEncounter(500, 42)};
+Simulation empty{.bodies = {}};
 ```
 
-Counts must be positive and fit in a body vector. Invalid arguments throw
-`std::invalid_argument`.
+Generator counts must be positive and fit in a body vector. Invalid
+arguments throw `std::invalid_argument`.
 
 ### Spiral and disc
 
