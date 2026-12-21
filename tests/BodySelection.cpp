@@ -1,7 +1,12 @@
 #include "FixedStepScheduler.h"
+#include "ParallelExecutor.h"
 #include "Renderer.h"
 
+#include <array>
+#include <bit>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -24,6 +29,17 @@ void key(Renderer &renderer, sf::Event::EventType type, sf::Keyboard::Key code)
   event.type = type;
   event.key.code = code;
   renderer.handleEvent(event);
+}
+
+void typeText(Renderer &renderer, std::string_view text)
+{
+  for (char c : text)
+  {
+    sf::Event event{};
+    event.type = sf::Event::TextEntered;
+    event.text.unicode = c;
+    renderer.handleEvent(event);
+  }
 }
 
 void button(Renderer &renderer, sf::Event::EventType type,
@@ -341,16 +357,7 @@ void checkLaunchSettings()
   Renderer renderer({700, 700}, simulation);
   auto press = [&](sf::Keyboard::Key code)
   { key(renderer, sf::Event::KeyPressed, code); };
-  auto type = [&](std::string_view text)
-  {
-    for (char c : text)
-    {
-      sf::Event event{};
-      event.type = sf::Event::TextEntered;
-      event.text.unicode = c;
-      renderer.handleEvent(event);
-    }
-  };
+  auto type = [&](std::string_view text) { typeText(renderer, text); };
   auto click = [&](int x, int y)
   {
     button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, x, y);
@@ -365,7 +372,7 @@ void checkLaunchSettings()
   type("99");
   press(sf::Keyboard::Escape);
   button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 50, 50);
-  check(!renderer.editingLaunch() && simulation.bodies.size() == 1 &&
+  check(!renderer.editingBody() && simulation.bodies.size() == 1 &&
             renderer.selectedBody() == &simulation.bodies.front(),
         "opening cancels drag and Escape keeps selection");
   click(20, 20);
@@ -378,7 +385,7 @@ void checkLaunchSettings()
   {
     type(invalid);
     press(sf::Keyboard::Enter);
-    check(renderer.editingLaunch(), "invalid mass");
+    check(renderer.editingBody(), "invalid mass");
   }
   type("125");
   press(sf::Keyboard::Backspace);
@@ -386,17 +393,17 @@ void checkLaunchSettings()
   press(sf::Keyboard::Tab);
   press(sf::Keyboard::Backspace);
   press(sf::Keyboard::Enter);
-  check(renderer.editingLaunch(), "empty radius");
+  check(renderer.editingBody(), "empty radius");
   type("101");
   click(440, 465);
-  check(renderer.editingLaunch(), "invalid radius");
+  check(renderer.editingBody(), "invalid radius");
   type("3.5");
   sf::Event event{};
   event.type = sf::Event::LostFocus;
   renderer.handleEvent(event);
-  check(renderer.editingLaunch(), "focus loss keeps draft");
+  check(renderer.editingBody(), "focus loss keeps draft");
   click(440, 465);
-  check(!renderer.editingLaunch() && simulation.bodies.size() == 2,
+  check(!renderer.editingBody() && simulation.bodies.size() == 2,
         "Apply never launches");
 
   event.type = sf::Event::MouseWheelScrolled;
@@ -408,7 +415,7 @@ void checkLaunchSettings()
   click(320, 370);
   type("0");
   press(sf::Keyboard::Enter);
-  check(renderer.editingLaunch(), "zero radius");
+  check(renderer.editingBody(), "zero radius");
   click(250, 465);
   button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 370, 370);
   button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 410, 310);
@@ -442,6 +449,158 @@ void checkLaunchSettings()
   press(sf::Keyboard::Escape);
   click(120, 120);
   check(simulation.bodies.size() == 5, "Shift released in panel allows launch");
+}
+
+bool sameBody(const Body &a, const Body &b)
+{
+  using Fields = std::array<std::uint32_t, 10>;
+  for (float value : std::bit_cast<std::array<float, 10>>(a))
+    if (!std::isfinite(value))
+      return false;
+  return std::bit_cast<Fields>(a) == std::bit_cast<Fields>(b);
+}
+
+void checkEditControls()
+{
+  const Body original(7, 2, {1.2345678f, -0.0f}, {0.000012345678f, -2e6f});
+  Simulation simulation{.bodies = {original}};
+  Renderer renderer({700, 700}, simulation);
+  auto press = [&](sf::Keyboard::Key code)
+  { key(renderer, sf::Event::KeyPressed, code); };
+  auto click = [&](int x, int y)
+  {
+    button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, x, y);
+    button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, x, y);
+  };
+
+  press(sf::Keyboard::E);
+  check(!renderer.editingBody(), "E needs a selection");
+  press(sf::Keyboard::B);
+  typeText(renderer, "9");
+  press(sf::Keyboard::Tab);
+  typeText(renderer, "4");
+  press(sf::Keyboard::Enter);
+  selectAt(renderer, 351, 350);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 30, 40);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 30, 40);
+  press(sf::Keyboard::E);
+  typeText(renderer, "e");
+  press(sf::Keyboard::Enter);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 80, 90);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 80, 90);
+  check(!renderer.editingBody() && simulation.bodies.size() == 1 &&
+            sameBody(simulation.bodies.front(), original),
+        "E cancels drags and untouched fields round trip exactly");
+
+  press(sf::Keyboard::E);
+  typeText(renderer, "21");
+  click(330, 510);
+  for (auto invalid : {"-1000001", "1000001", "-", "+-2", "1e99", "1.2.3"})
+  {
+    typeText(renderer, invalid);
+    press(sf::Keyboard::Enter);
+    check(renderer.editingBody() && sameBody(simulation.bodies[0], original),
+          "invalid final field blocks the whole edit");
+  }
+  click(240, 605);
+  check(!renderer.editingBody() && renderer.selectedBody() &&
+            sameBody(*renderer.selectedBody(), original),
+        "Cancel discards the draft and keeps selection");
+
+  press(sf::Keyboard::E);
+  typeText(renderer, "21");
+  press(sf::Keyboard::B);
+  sf::Event event{};
+  event.type = sf::Event::LostFocus;
+  renderer.handleEvent(event);
+  click(440, 605);
+  Body expected = original;
+  expected.mass = 21;
+  check(!renderer.editingBody() && sameBody(simulation.bodies[0], expected),
+        "focus loss keeps a single-field edit and distant velocity");
+  click(20, 20);
+  check(simulation.bodies.size() == 2 && simulation.bodies[1].mass == 9 &&
+            simulation.bodies[1].radius == 4 &&
+            simulation.bodies[1].position == Vec2(-330, 330) &&
+            renderer.selectedBody() == &simulation.bodies[0],
+        "editing preserves launch settings, camera and selection");
+
+  press(sf::Keyboard::E);
+  event.type = sf::Event::KeyPressed;
+  event.key = {};
+  event.key.code = sf::Keyboard::Tab;
+  event.key.shift = true;
+  renderer.handleEvent(event);
+  typeText(renderer, "-1e6");
+  click(330, 300);
+  typeText(renderer, "+1000000");
+  press(sf::Keyboard::Enter);
+  expected.position.x = 1e6f;
+  expected.velocity.y = -1e6f;
+  check(!renderer.editingBody() && renderer.selectedBody() &&
+            sameBody(*renderer.selectedBody(), expected),
+        "Shift-Tab wraps and signed component limits are inclusive");
+  press(sf::Keyboard::F);
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[0],
+        "center and pick the edited body at its new position");
+}
+
+void checkEditStep(bool paused, const std::array<std::string_view, 6> &fields,
+                   const Body &edited)
+{
+  Simulation simulation{
+      .bodies = {Body(12, 1, {-10, 0}, {1, 0}), Body(4, 1, {10, 0}, {-1, 0})}};
+  simulation.attract();
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  if (paused)
+    scheduler.togglePause();
+  auto press = [&](sf::Keyboard::Key code)
+  {
+    key(renderer, sf::Event::KeyPressed, code);
+    scheduler.setSuspended(renderer.editingBody());
+  };
+  selectAt(renderer, 360, 350);
+  const auto before = simulation.bodies;
+  press(sf::Keyboard::E);
+  typeText(renderer, "3");
+  press(sf::Keyboard::Escape);
+  check(!renderer.editingBody() && scheduler.isPaused() == paused &&
+            sameBody(simulation.bodies[1], before[1]) &&
+            renderer.selectedBody() == &simulation.bodies[1],
+        "Escape restores pause and keeps the selected body");
+
+  press(sf::Keyboard::E);
+  for (auto field : fields)
+  {
+    typeText(renderer, field);
+    press(sf::Keyboard::Tab);
+  }
+  ManualClock::current += std::chrono::seconds(5);
+  scheduler.advance([] { check(false, "advanced during edit"); });
+  check(scheduler.isPaused() && sameBody(simulation.bodies[1], before[1]),
+        "draft stays private while suspended");
+  press(sf::Keyboard::Enter);
+  scheduler.advance([] { check(false, "caught up on exit"); });
+  Body expected = edited;
+  expected.acceleration = before[1].acceleration;
+  check(!renderer.editingBody() && scheduler.isPaused() == paused &&
+            renderer.selectedBody() == &simulation.bodies[1] &&
+            sameBody(simulation.bodies[0], before[0]) &&
+            sameBody(simulation.bodies[1], expected),
+        "Apply changes only selected properties in place");
+
+  Simulation fresh{.bodies = {Body(12, 1, {-10, 0}, {1, 0}), edited}};
+  fresh.update();
+  ParallelExecutor pool(2, 1);
+  if (paused)
+    scheduler.requestStep();
+  ManualClock::current += std::chrono::milliseconds(17);
+  scheduler.advance([&] { simulation.update(pool); });
+  for (std::size_t i = 0; i < fresh.bodies.size(); ++i)
+    check(sameBody(simulation.bodies[i], fresh.bodies[i]),
+          "first step after edit matches fresh serial state bitwise");
 }
 
 void checkGestures()
@@ -482,6 +641,17 @@ int main()
   checkHits();
   checkFirstLaunch();
   checkLaunchSettings();
+  checkEditControls();
+  for (bool paused : {false, true})
+  {
+    checkEditStep(paused, {"2e2"}, Body(200, 1, {10, 0}, {-1, 0}));
+    checkEditStep(paused, {"", "20"}, Body(4, 20, {10, 0}, {-1, 0}));
+    checkEditStep(paused, {"", "", "-30"}, Body(4, 1, {-30, 0}, {-1, 0}));
+    checkEditStep(paused, {"", "", "", "", "-0", "6.5"},
+                  Body(4, 1, {10, 0}, {-0.0f, 6.5f}));
+    checkEditStep(paused, {"0.01", "2.5", "-8", "-1", "-1e1", "3"},
+                  Body(0.01f, 2.5f, {-8, -1}, {-10, 3}));
+  }
   checkGestures();
   return EXIT_SUCCESS;
 }
