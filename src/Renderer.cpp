@@ -57,19 +57,23 @@ void Renderer::handleEvent(const sf::Event &event)
   if (key_event && event.key.code == sf::Keyboard::RShift)
     right_shift = pressed;
 
-  if (editingLaunch())
+  if (editingBody())
   {
-    launch_panel.handleEvent(event);
+    body_panel.handleEvent(event, simulation.bodies);
     return;
   }
 
   if (key_event)
   {
-    if (pressed && event.key.code == sf::Keyboard::B)
+    if (pressed && (event.key.code == sf::Keyboard::B ||
+                    (event.key.code == sf::Keyboard::E && selectedBody())))
     {
       pan_anchor.reset();
       drag_start.reset();
-      launch_panel.show();
+      if (event.key.code == sf::Keyboard::B)
+        body_panel.showLaunch();
+      else
+        body_panel.showSelected(*selected_index, *selectedBody());
     }
     else if (pressed && event.key.code == sf::Keyboard::Escape)
       selected_index.reset();
@@ -132,8 +136,9 @@ void Renderer::handleEvent(const sf::Event &event)
   else if (drag_start)
   {
     const Vec2 position = camera.screenToWorld(cursor);
-    simulation.bodies.emplace_back(launch_panel.mass(), launch_panel.radius(),
-                                   *drag_start, position - *drag_start);
+    simulation.bodies.emplace_back(body_panel.launchMass(),
+                                   body_panel.launchRadius(), *drag_start,
+                                   position - *drag_start);
     drag_start.reset();
   }
 }
@@ -185,10 +190,10 @@ void Renderer::update(sf::RenderWindow &window)
     drawSelection(window, *body);
   if (drag_start)
     drawSpawnPreview(window);
-  if (editingLaunch())
+  if (editingBody())
   {
     if (const auto *font = bodyFont())
-      launch_panel.draw(window, *font);
+      body_panel.draw(window, *font);
   }
 }
 
@@ -223,6 +228,9 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   ring.setOutlineThickness(2.0f);
   window.draw(ring);
 
+  if (editingBody())
+    return;
+
   const auto *font = bodyFont();
   if (!font)
     return;
@@ -240,9 +248,13 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   labels.setPosition(panel.getPosition() + sf::Vector2f(14, 6));
   sf::Text values(formatBodyValues(body), *font, size);
   values.setPosition(labels.getPosition() + sf::Vector2f(100, 0));
+  sf::Text shortcut("E to edit", *font, 17);
+  shortcut.setFillColor(labels.getFillColor());
+  shortcut.setPosition(panel.getPosition() + sf::Vector2f(340, 10));
   window.draw(panel);
   window.draw(labels);
   window.draw(values);
+  window.draw(shortcut);
 }
 
 void Renderer::drawSpawnPreview(sf::RenderWindow &window) const
@@ -258,7 +270,7 @@ void Renderer::drawSpawnPreview(sf::RenderWindow &window) const
 
   window.draw(line);
 
-  const float radius = launch_panel.radius() * camera.scale();
+  const float radius = body_panel.launchRadius() * camera.scale();
   sf::CircleShape shape(radius);
   shape.setOrigin(radius, radius);
   shape.setPosition(start.x, start.y);

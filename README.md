@@ -8,7 +8,7 @@ Interactive 2D N-body simulation built using C++ and SFML
 - Barnes-Hut algorithm for efficient gravitational force computation
 - Velocity Verlet integration for stable and accurate motion
 - Collisions
-- Interactive body spawning
+- Interactive body spawning and editing
 
 ## Requirements
 - C++20 with `<format>`
@@ -60,14 +60,15 @@ with an error before the window opens.
 
 ### Controls
 
-- Press **B** to set the mass and radius of future launches. The panel pauses the simulation and cancels any drag. Existing bodies and the selection stay unchanged.
-- Click a field or press **Tab** to switch fields. Type to replace the highlighted number. Mass accepts 0.01 to 1,000,000 and radius accepts 0.1 to 100. Both start at 1.
-- Choose **Apply** (**Enter**) to keep both values for this session or **Cancel** (**Escape**) to discard changes. Either restores the previous pause state. Switching away from the window keeps the panel and draft open.
+- Press **B** to set the mass and radius of future launches. Both start at 1. Existing bodies stay unchanged.
+- Hold **Shift** and left-click a body to select it. A cyan ring follows it. The readout shows mass, radius, position and velocity in simulation units.
+- Press **E** to edit the selected body. You can change mass, radius, position (x, y) and velocity (x, y). The selection and launch settings stay intact. Without a selection, **E** does nothing.
+- Opening either panel pauses the simulation and cancels any drag. Click a field or use **Tab** or **Shift+Tab** to switch fields. Type to replace the highlighted number. Switching away from the window keeps the draft open.
+- Mass accepts 0.01 to 1,000,000 and radius accepts 0.1 to 100. Each position or velocity component accepts −1,000,000 to 1,000,000. Values outside that range due to motion can be left unchanged.
+- Choose **Apply** (**Enter**) to save the changes or **Cancel** (**Escape**) to discard them. An invalid field blocks the entire edit. Closing the panel restores the previous pause state. Edits appear immediately. If bodies overlap, the simulation handles contact on the next physics step.
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
-- Hold **Shift** and left-click a body to select it. A cyan ring follows the body.
 - With the panel closed, press **Escape** or Shift-click empty space to clear the selection. **Escape** leaves the camera and any pan or launch drag unchanged. You can select and clear while paused.
-- The read-only panel shows the selected body's mass, radius, position (x, y) and velocity (x, y) in simulation units. While paused, the values stay fixed through camera changes and update on each single step.
 - Scroll up or down to zoom around the cursor (¼× to 16×).
 - Drag with the right mouse button to move the scene with the cursor.
 - Press **F** to end a pan and center the selected body once at the current zoom, even if it's offscreen. Without a selection, **F** does nothing.

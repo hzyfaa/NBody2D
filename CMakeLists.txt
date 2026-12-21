@@ -77,7 +77,7 @@ if(BUILD_TESTING)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp
-                   src/Renderer.cpp src/LaunchPanel.cpp)
+                   src/Renderer.cpp src/BodyPanel.cpp)
     target_include_directories(${test_name} PRIVATE
       include "${CMAKE_CURRENT_BINARY_DIR}/generated"
     )
@@ -85,5 +85,7 @@ if(BUILD_TESTING)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
-  target_sources(BodySelection PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp)
+  target_sources(BodySelection PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp
+                                       src/ParallelExecutor.cpp)
+  target_link_libraries(BodySelection PRIVATE Threads::Threads)
 endif()

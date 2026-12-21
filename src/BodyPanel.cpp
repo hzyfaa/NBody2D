@@ -1,0 +1,231 @@
+#include "BodyPanel.h"
+
+#include <array>
+#include <charconv>
+#include <cmath>
+#include <cstddef>
+#include <format>
+#include <span>
+#include <string>
+#include <system_error>
+
+namespace
+{
+struct Layout
+{
+  sf::Vector2f size, origin;
+  sf::FloatRect cancel_button, apply_button;
+
+  Layout(sf::Vector2f t_center, std::size_t t_count)
+      : size(400, 180 + 70 * t_count), origin(t_center - size * 0.5f),
+        cancel_button(24, size.y - 66, 168, 42),
+        apply_button(208, size.y - 66, 168, 42)
+  {
+  }
+
+  sf::FloatRect input(std::size_t index) const
+  {
+    return {132, 92 + 70.0f * index, 244, 42};
+  }
+};
+
+struct Property
+{
+  const char *label;
+  float minimum, maximum;
+};
+constexpr Property properties[] = {
+    {"Mass", 0.01f, 1000000},    {"Radius", 0.1f, 100},
+    {"Position X", -1e6f, 1e6f}, {"Position Y", -1e6f, 1e6f},
+    {"Velocity X", -1e6f, 1e6f}, {"Velocity Y", -1e6f, 1e6f}};
+
+std::string formatValue(float value)
+{
+  if (std::abs(value) <= 1e6f && value == std::trunc(value))
+    return std::format("{:.0f}", value);
+  return std::format("{}", value);
+}
+} // namespace
+
+void BodyPanel::focus(std::size_t field)
+{
+  active = field;
+  select_all = true;
+  invalid = false;
+}
+
+void BodyPanel::showLaunch()
+{
+  target_index.reset();
+  show({launch_mass, launch_radius});
+}
+
+void BodyPanel::showSelected(std::size_t index, const Body &body)
+{
+  target_index = index;
+  show({body.mass, body.radius, body.position.x, body.position.y,
+        body.velocity.x, body.velocity.y});
+}
+
+void BodyPanel::show(std::array<float, 6> values)
+{
+  open = true;
+  original = values;
+  for (std::size_t i = 0; i < fieldCount(); ++i)
+    fields[i] = formatValue(values[i]);
+  focus(0);
+}
+
+void BodyPanel::apply(std::span<Body> bodies)
+{
+  auto draft = original;
+  for (std::size_t i = 0; i < fieldCount(); ++i)
+  {
+    const auto &field = fields[i];
+    // An orbit can take an unchanged coordinate beyond the input limits.
+    if (field == formatValue(original[i]) && std::isfinite(original[i]))
+      continue;
+    const char *end = field.data() + field.size();
+    const char *begin = field.data();
+    if (field.size() > 1 && field[0] == '+' && field[1] != '-')
+      ++begin;
+    const auto result = std::from_chars(begin, end, draft[i]);
+    if (result.ec != std::errc{} || result.ptr != end ||
+        !std::isfinite(draft[i]) || draft[i] < properties[i].minimum ||
+        draft[i] > properties[i].maximum)
+    {
+      focus(i);
+      invalid = true;
+      return;
+    }
+  }
+  if (!target_index)
+  {
+    launch_mass = draft[0];
+    launch_radius = draft[1];
+  }
+  else if (*target_index < bodies.size())
+  {
+    Body &body = bodies[*target_index];
+    body.mass = draft[0];
+    body.radius = draft[1];
+    body.position = {draft[2], draft[3]};
+    body.velocity = {draft[4], draft[5]};
+  }
+  open = false;
+}
+
+void BodyPanel::handleEvent(const sf::Event &event, std::span<Body> bodies)
+{
+  auto &text = fields[active];
+  if (event.type == sf::Event::MouseButtonPressed &&
+      event.mouseButton.button == sf::Mouse::Left)
+  {
+    const Layout layout(center, fieldCount());
+    const auto point =
+        sf::Vector2f(event.mouseButton.x, event.mouseButton.y) - layout.origin;
+    for (std::size_t i = 0; i < fieldCount(); ++i)
+      if (layout.input(i).contains(point))
+        focus(i);
+    if (layout.apply_button.contains(point))
+      apply(bodies);
+    else if (layout.cancel_button.contains(point))
+      open = false;
+  }
+  else if (event.type == sf::Event::KeyPressed)
+  {
+    const auto key = event.key.code;
+    if (key == sf::Keyboard::Escape)
+      open = false;
+    else if (key == sf::Keyboard::Enter)
+      apply(bodies);
+    else if (key == sf::Keyboard::Tab)
+      focus((active + (event.key.shift ? fieldCount() - 1 : 1)) % fieldCount());
+    else if (key == sf::Keyboard::A && (event.key.control || event.key.system))
+      focus(active);
+    else if (key == sf::Keyboard::Backspace || key == sf::Keyboard::Delete)
+    {
+      if (select_all)
+        text.clear();
+      else if (!text.empty())
+        text.pop_back();
+      select_all = invalid = false;
+    }
+  }
+  else if (event.type == sf::Event::TextEntered)
+  {
+    const auto c = event.text.unicode;
+    // The E shortcut also emits a text event. Exponents need a mantissa.
+    if ((c == 'e' || c == 'E') && (select_all || text.empty()))
+      return;
+    if ((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' ||
+        c == '-' || c == '+')
+    {
+      if (select_all)
+        text.clear();
+      if (text.size() < 15)
+        text += static_cast<char>(c);
+      select_all = invalid = false;
+    }
+  }
+}
+
+void BodyPanel::draw(sf::RenderTarget &target, const sf::Font &font) const
+{
+  const Layout layout(center, fieldCount());
+  const auto origin = layout.origin;
+  const sf::Color accent(135, 222, 247), muted(168, 190, 208);
+  const sf::Color edge(65, 88, 108), error(255, 150, 132);
+  auto box = [&](sf::FloatRect rect, sf::Color color,
+                 sf::Color border = sf::Color::Transparent)
+  {
+    sf::RectangleShape shape({rect.width, rect.height});
+    shape.setPosition(origin + sf::Vector2f(rect.left, rect.top));
+    shape.setFillColor(color);
+    shape.setOutlineThickness(-1);
+    shape.setOutlineColor(border);
+    target.draw(shape);
+  };
+  auto label = [&](const std::string &text, float x, float y, unsigned size,
+                   sf::Color color)
+  {
+    sf::Text line(text, font, size);
+    line.setPosition(origin + sf::Vector2f(x, y));
+    line.setFillColor(color);
+    target.draw(line);
+  };
+
+  box({-origin, sf::Vector2f(target.getSize())}, {0, 4, 10, 165});
+  box({{}, layout.size}, {13, 23, 34}, edge);
+  label(target_index ? "Edit selected body" : "Launch settings", 24, 16, 26,
+        sf::Color::White);
+  label(target_index ? "Position and velocity in simulation units"
+                     : "Applies to new bodies only",
+        24, 51, 17, muted);
+  for (std::size_t i = 0; i < fieldCount(); ++i)
+  {
+    const auto rect = layout.input(i);
+    const auto &property = properties[i];
+    const bool focused = active == i;
+    const auto color = focused ? (invalid ? error : accent) : edge;
+    label(property.label, 24, rect.top + 7, 20, sf::Color::White);
+    box(rect, {6, 14, 23}, color);
+    const float x = rect.left + 12;
+    const float width =
+        sf::Text(fields[i], font, 20).findCharacterPos(fields[i].size()).x;
+    if (focused && select_all)
+      box({x - 2, rect.top + 7, width + 6, 28}, {36, 82, 112});
+    else if (focused)
+      box({x + width + 2, rect.top + 10, 1, 22}, accent);
+    label(fields[i], x, rect.top + 7, 20, sf::Color::White);
+    const bool show_error = focused && invalid;
+    label(std::format("{}{} to {}", show_error ? "Enter " : "",
+                      formatValue(property.minimum),
+                      formatValue(property.maximum)),
+          rect.left, rect.top + 44, 15, show_error ? error : muted);
+  }
+  box(layout.cancel_button, {25, 40, 55}, edge);
+  box(layout.apply_button, accent);
+  label("Cancel", 80, layout.cancel_button.top + 8, 19, sf::Color::White);
+  label("Apply", 269, layout.apply_button.top + 8, 19, {6, 22, 34});
+}

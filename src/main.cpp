@@ -39,7 +39,7 @@ int main(int argc, char *argv[])
       if (event.type == sf::Event::Closed)
         return 0;
       const bool was_paused = scheduler.isPaused();
-      if (!renderer.editingLaunch() && event.type == sf::Event::KeyPressed)
+      if (!renderer.editingBody() && event.type == sf::Event::KeyPressed)
       {
         if (event.key.code == sf::Keyboard::Space)
           scheduler.togglePause();
@@ -49,7 +49,7 @@ int main(int argc, char *argv[])
           renderer.resetCamera();
       }
       renderer.handleEvent(event);
-      scheduler.setSuspended(renderer.editingLaunch());
+      scheduler.setSuspended(renderer.editingBody());
       if (scheduler.isPaused() != was_paused)
         window.setTitle(scheduler.isPaused() ? "N-Body Simulation (Paused)"
                                              : "N-Body Simulation");
