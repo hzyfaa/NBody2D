@@ -19,6 +19,7 @@ public:
   }
 
   void resetCamera();
+  void updateTracking();
   void handleEvent(const sf::Event &event);
   [[nodiscard]] bool editingBody() const { return body_panel.isOpen(); }
   [[nodiscard]] const Body *selectedBody() const;
@@ -34,6 +35,7 @@ private:
   bool left_shift = false;
   bool right_shift = false;
   std::optional<std::size_t> selected_index;
+  bool tracking = false;
   std::vector<sf::Vertex> body_vertices;
 
   void selectBodyAt(Vec2 cursor);
