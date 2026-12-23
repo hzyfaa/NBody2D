@@ -68,14 +68,15 @@ with an error before the window opens.
 - Choose **Apply** (**Enter**) to save the changes or **Cancel** (**Escape**) to discard them. An invalid field blocks the entire edit. Closing the panel restores the previous pause state. Edits appear immediately. If bodies overlap, the simulation handles contact on the next physics step.
 - Press **Space** to pause or resume. You can still spawn bodies while paused.
 - Press **.** (period) while paused to advance one physics step (1/60 s).
-- With the panel closed, press **Escape** or Shift-click empty space to clear the selection. **Escape** leaves the camera and any pan or launch drag unchanged. You can select and clear while paused.
-- Scroll up or down to zoom around the cursor (¼× to 16×).
-- Drag with the right mouse button to move the scene with the cursor.
-- Press **F** to end a pan and center the selected body once at the current zoom, even if it's offscreen. Without a selection, **F** does nothing.
-- Press **R** to end a pan and return to the origin at 1× zoom. All camera controls work while paused.
+- Press **T** to end a pan and keep the selected body centered at the current zoom. Press **T** again to stop tracking and leave the view in place. While tracking, Shift-click another body to follow it instead. Tracking continues through single steps, edits and launches.
+- Press **F** to end a pan or stop tracking and center the selected body once at the current zoom. Both **F** and **T** work on offscreen bodies and do nothing without a selection.
+- With the panel closed, press **Escape** or Shift-click empty space to clear the selection and stop tracking. **Escape** leaves the view and any pan or launch drag unchanged. You can select and clear while paused.
+- Scroll up or down to zoom around the cursor (¼× to 16×). While tracking, zoom centers on the tracked body.
+- Press the right mouse button to stop tracking and drag to move the scene with the cursor.
+- Press **R** to end a pan or stop tracking and return to the origin at 1× zoom. All camera controls work while paused.
 - Drag with the left mouse button to preview a launch at the configured radius. The starting point stays fixed in the simulation if you move, zoom or reset the camera during the drag.
 - Release the left mouse button to spawn the body. The drag vector in world coordinates sets its velocity.
-- Losing window focus cancels a pending launch and ends any pan. Your selection, camera position and zoom stay unchanged.
+- Losing window focus cancels a pending launch and ends any pan. It preserves selection, tracking and zoom.
 
 ## Reproducible scenarios
 

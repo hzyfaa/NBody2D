@@ -460,6 +460,171 @@ bool sameBody(const Body &a, const Body &b)
   return std::bit_cast<Fields>(a) == std::bit_cast<Fields>(b);
 }
 
+void checkTrackingMotion()
+{
+  Simulation simulation{
+      .bodies = {Body({40, 32}, {600, 0}), Body({-40, 12}, {0, -600})}};
+  Simulation reference{.bodies = simulation.bodies};
+  ParallelExecutor pool(2, 1);
+  Renderer renderer({700, 700}, simulation);
+  FixedStepScheduler<ManualClock> scheduler;
+  auto step = [&]
+  {
+    if (scheduler.isPaused())
+      scheduler.requestStep();
+    ManualClock::current += std::chrono::milliseconds(17);
+    scheduler.advance([&] { simulation.update(pool); });
+    renderer.updateTracking();
+    reference.update();
+    for (std::size_t i = 0; i < reference.bodies.size(); ++i)
+      check(sameBody(simulation.bodies[i], reference.bodies[i]),
+            "tracking preserves serial state bitwise");
+  };
+
+  scheduler.togglePause();
+  selectAt(renderer, 390, 318);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  sf::Event move{};
+  move.type = sf::Event::MouseMoved;
+  move.mouseMove = {500, 100};
+  renderer.handleEvent(move);
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::T);
+  key(renderer, sf::Event::KeyReleased, sf::Keyboard::T);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 200, 200);
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[0],
+        "T centers offscreen target and ends pan");
+
+  sf::Event wheel{};
+  wheel.type = sf::Event::MouseWheelScrolled;
+  wheel.mouseWheelScroll = {sf::Mouse::VerticalWheel, 4, 100, 120};
+  renderer.handleEvent(wheel);
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[0],
+        "zoom at tracked body");
+  step();
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[0], "track paused step");
+
+  // At 2x the second body is now 90 units left and 30 units below.
+  selectAt(renderer, 170, 410);
+  check(renderer.selectedBody() == &simulation.bodies[1],
+        "switch target at 2x");
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[1], "switch centers now");
+  scheduler.togglePause();
+  step();
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[1], "track after resume");
+  key(renderer, sf::Event::KeyPressed, sf::Keyboard::T);
+  step();
+  selectAt(renderer, 350, 370);
+  check(renderer.selectedBody() == &simulation.bodies[1], "T stops in place");
+  wheel.mouseWheelScroll = {sf::Mouse::VerticalWheel, -4, 150, 170};
+  renderer.handleEvent(wheel);
+  selectAt(renderer, 250, 270);
+  check(renderer.selectedBody() == &simulation.bodies[1],
+        "cursor zoom resumes when tracking stops");
+}
+
+void checkTrackingExit()
+{
+  Simulation simulation{.bodies = {Body({40, 32}, {600, 0})}};
+  Renderer renderer({700, 700}, simulation);
+  auto press = [&](sf::Keyboard::Key code)
+  { key(renderer, sf::Event::KeyPressed, code); };
+  auto advance = [&]
+  {
+    simulation.update();
+    renderer.updateTracking();
+  };
+
+  press(sf::Keyboard::T);
+  selectAt(renderer, 390, 318);
+  advance();
+  selectAt(renderer, 400, 318);
+  check(renderer.selectedBody(), "T without selection does not arm tracking");
+  press(sf::Keyboard::T);
+  press(sf::Keyboard::F);
+  advance();
+  selectAt(renderer, 360, 350);
+  check(renderer.selectedBody(), "F returns to one-time centering");
+
+  press(sf::Keyboard::T);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Right, 100, 100);
+  advance();
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Right, 120, 140);
+  renderer.updateTracking();
+  selectAt(renderer, 380, 390);
+  check(renderer.selectedBody(), "right drag takes over from tracking");
+  press(sf::Keyboard::T);
+  renderer.resetCamera();
+  advance();
+  selectAt(renderer, 430, 318);
+  check(renderer.selectedBody(), "reset stops tracking");
+
+  for (bool escape : {false, true})
+  {
+    press(sf::Keyboard::T);
+    if (escape)
+      press(sf::Keyboard::Escape);
+    else
+      selectAt(renderer, 20, 20);
+    check(!renderer.selectedBody(), "clear tracked selection");
+    selectAt(renderer, 350, 350);
+    check(renderer.selectedBody(), "clearing keeps the current view");
+    advance();
+    selectAt(renderer, 360, 350);
+    check(renderer.selectedBody(), "reselecting does not restart tracking");
+  }
+}
+
+void checkTrackingGestures()
+{
+  Simulation simulation{.bodies = {Body({40, 32}, {600, 0})}};
+  Renderer renderer({700, 700}, simulation);
+  auto press = [&](sf::Keyboard::Key code)
+  { key(renderer, sf::Event::KeyPressed, code); };
+  selectAt(renderer, 390, 318);
+  press(sf::Keyboard::T);
+  press(sf::Keyboard::B);
+  press(sf::Keyboard::T);
+  press(sf::Keyboard::Escape);
+  press(sf::Keyboard::E);
+  press(sf::Keyboard::Tab);
+  press(sf::Keyboard::Tab);
+  typeText(renderer, "900");
+  press(sf::Keyboard::Enter);
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() && renderer.selectedBody()->position.x == 900,
+        "panels keep tracking and apply recenters immediately");
+
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 300, 300);
+  sf::Event event{};
+  event.type = sf::Event::LostFocus;
+  renderer.handleEvent(event);
+  event.type = sf::Event::GainedFocus;
+  renderer.handleEvent(event);
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 300, 300);
+  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, 370, 370);
+  simulation.update();
+  renderer.updateTracking();
+  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, 410, 310);
+  check(simulation.bodies.size() == 2 &&
+            simulation.bodies[1].position == Vec2(920, 12) &&
+            simulation.bodies[1].velocity == Vec2(50, 60) &&
+            renderer.selectedBody() == &simulation.bodies[0],
+        "focus cancels drag and tracking preserves world launch origin");
+  simulation.update();
+  renderer.updateTracking();
+  selectAt(renderer, 350, 350);
+  check(renderer.selectedBody() == &simulation.bodies[0], "track after append");
+  simulation.bodies.clear();
+  renderer.updateTracking();
+  simulation.bodies.emplace_back(Vec2(), Vec2());
+  check(!renderer.selectedBody(), "missing target clears tracked index");
+}
+
 void checkEditControls()
 {
   const Body original(7, 2, {1.2345678f, -0.0f}, {0.000012345678f, -2e6f});
@@ -641,6 +806,9 @@ int main()
   checkHits();
   checkFirstLaunch();
   checkLaunchSettings();
+  checkTrackingMotion();
+  checkTrackingExit();
+  checkTrackingGestures();
   checkEditControls();
   for (bool paused : {false, true})
   {

@@ -35,8 +35,23 @@ std::vector<sf::Vector2f> makeCircleStrip()
 
 void Renderer::resetCamera()
 {
+  tracking = false;
   pan_anchor.reset();
   camera.reset();
+}
+
+void Renderer::updateTracking()
+{
+  if (!tracking)
+    return;
+
+  if (const Body *body = selectedBody())
+    camera.centerOn(body->position);
+  else
+  {
+    selected_index.reset();
+    tracking = false;
+  }
 }
 
 void Renderer::handleEvent(const sf::Event &event)
@@ -60,6 +75,8 @@ void Renderer::handleEvent(const sf::Event &event)
   if (editingBody())
   {
     body_panel.handleEvent(event, simulation.bodies);
+    if (!editingBody())
+      updateTracking();
     return;
   }
 
@@ -76,11 +93,21 @@ void Renderer::handleEvent(const sf::Event &event)
         body_panel.showSelected(*selected_index, *selectedBody());
     }
     else if (pressed && event.key.code == sf::Keyboard::Escape)
+    {
       selected_index.reset();
+      tracking = false;
+    }
+    else if (pressed && event.key.code == sf::Keyboard::T && selectedBody())
+    {
+      pan_anchor.reset();
+      tracking = !tracking;
+      updateTracking();
+    }
     else if (pressed && event.key.code == sf::Keyboard::F)
     {
       if (const Body *body = selectedBody())
       {
+        tracking = false;
         pan_anchor.reset();
         camera.centerOn(body->position);
       }
@@ -99,7 +126,10 @@ void Renderer::handleEvent(const sf::Event &event)
   {
     const auto &wheel = event.mouseWheelScroll;
     if (wheel.wheel == sf::Mouse::VerticalWheel)
+    {
       camera.zoomAt(Vec2(wheel.x, wheel.y), wheel.delta);
+      updateTracking();
+    }
     return;
   }
 
@@ -111,7 +141,10 @@ void Renderer::handleEvent(const sf::Event &event)
   if (button.button == sf::Mouse::Right)
   {
     if (event.type == sf::Event::MouseButtonPressed)
+    {
+      tracking = false;
       pan_anchor = camera.screenToWorld(cursor);
+    }
     else if (pan_anchor)
     {
       camera.panTo(*pan_anchor, cursor);
@@ -129,6 +162,7 @@ void Renderer::handleEvent(const sf::Event &event)
     {
       drag_start.reset();
       selectBodyAt(cursor);
+      updateTracking();
     }
     else
       drag_start = camera.screenToWorld(cursor);
@@ -185,6 +219,7 @@ std::string Renderer::formatBodyValues(const Body &body)
 
 void Renderer::update(sf::RenderWindow &window)
 {
+  updateTracking();
   drawBodies(window);
   if (const Body *body = selectedBody())
     drawSelection(window, *body);
@@ -237,7 +272,7 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
 
   constexpr unsigned size = 22;
   constexpr float margin = 12.0f;
-  sf::RectangleShape panel({420.0f, 132.0f});
+  sf::RectangleShape panel({420.0f, 154.0f});
   panel.setPosition(margin, margin);
   panel.setFillColor(sf::Color(13, 23, 34, 225));
   if (panel.getGlobalBounds().intersects(ring.getGlobalBounds()))
@@ -248,13 +283,15 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   labels.setPosition(panel.getPosition() + sf::Vector2f(14, 6));
   sf::Text values(formatBodyValues(body), *font, size);
   values.setPosition(labels.getPosition() + sf::Vector2f(100, 0));
-  sf::Text shortcut("E to edit", *font, 17);
-  shortcut.setFillColor(labels.getFillColor());
-  shortcut.setPosition(panel.getPosition() + sf::Vector2f(340, 10));
+  sf::Text shortcuts(tracking ? L"E to edit     Tracking · T to stop"
+                              : L"E to edit     T to track",
+                     *font, 17);
+  shortcuts.setFillColor(labels.getFillColor());
+  shortcuts.setPosition(panel.getPosition() + sf::Vector2f(14, 124));
   window.draw(panel);
   window.draw(labels);
   window.draw(values);
-  window.draw(shortcut);
+  window.draw(shortcuts);
 }
 
 void Renderer::drawSpawnPreview(sf::RenderWindow &window) const
