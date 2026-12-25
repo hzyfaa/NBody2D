@@ -1,5 +1,10 @@
 #include "Quad.h"
 
+#include <algorithm>
+#include <array>
+#include <limits>
+#include <vector>
+
 Quad Quad::newContaining(const std::vector<Body> &bodies)
 {
   float min_x = std::numeric_limits<float>::max();

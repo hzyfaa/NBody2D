@@ -4,7 +4,6 @@ project(NBody LANGUAGES CXX)
 # Set output directory for the binary
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# Use C++20 (you can drop to 17 if you prefer)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Threads REQUIRED)
@@ -45,47 +44,49 @@ target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system
 
 include(CTest)
 if(BUILD_TESTING)
-  foreach(test_name IN ITEMS QuadtreeInsertion QuadtreeGeometry QuadtreeTraversal
-                             CollisionPairs CollisionContacts SimultaneousContacts
-                             VerletInitialization PhysicsValidation DeterministicWork)
-    add_executable(${test_name}
-      tests/${test_name}.cpp
-      src/Quad.cpp
-      src/Quadtree.cpp
-    )
-    target_include_directories(${test_name} PRIVATE include)
-    add_test(NAME ${test_name} COMMAND ${test_name})
-    set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
-  endforeach()
-  target_sources(CollisionContacts PRIVATE src/Simulation.cpp)
-  target_sources(SimultaneousContacts PRIVATE src/Simulation.cpp)
-  target_sources(VerletInitialization PRIVATE src/Simulation.cpp)
-  target_sources(PhysicsValidation PRIVATE src/Simulation.cpp src/Scenarios.cpp)
-  target_sources(DeterministicWork PRIVATE src/Simulation.cpp src/ParallelExecutor.cpp
-                                           src/Scenarios.cpp)
-  target_link_libraries(DeterministicWork PRIVATE Threads::Threads)
+  # Builds tests/<name>.cpp with the listed sources, compiled for that target.
+  function(add_nbody_test name)
+    add_executable(${name} tests/${name}.cpp ${ARGN})
+    target_include_directories(${name} PRIVATE include)
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 5)
+  endfunction()
 
-  foreach(test_name IN ITEMS FixedStepScheduler WorkPartition ParallelExecutor Scenarios)
-    add_executable(${test_name} tests/${test_name}.cpp)
-    target_include_directories(${test_name} PRIVATE include)
-    add_test(NAME ${test_name} COMMAND ${test_name})
-    set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
-  endforeach()
-  target_sources(ParallelExecutor PRIVATE src/ParallelExecutor.cpp)
-  target_sources(Scenarios PRIVATE src/Scenarios.cpp src/Startup.cpp)
-  target_link_libraries(ParallelExecutor PRIVATE Threads::Threads)
+  set(tree_sources src/Quad.cpp src/Quadtree.cpp)
+  set(simulation_sources ${tree_sources} src/Simulation.cpp)
+  set(control_sources src/Camera.cpp src/InteractionController.cpp
+                      src/BodyPanel.cpp)
 
-  foreach(test_name IN ITEMS CameraZoom BodySelection)
-    add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp
-                   src/Renderer.cpp src/BodyPanel.cpp)
-    target_include_directories(${test_name} PRIVATE
-      include "${CMAKE_CURRENT_BINARY_DIR}/generated"
-    )
-    target_link_libraries(${test_name} PRIVATE sfml-graphics sfml-window sfml-system)
-    add_test(NAME ${test_name} COMMAND ${test_name})
-    set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
+  add_nbody_test(QuadtreeInsertion ${tree_sources})
+  add_nbody_test(QuadtreeGeometry ${tree_sources})
+  add_nbody_test(QuadtreeTraversal ${tree_sources})
+  add_nbody_test(CollisionPairs ${tree_sources})
+  add_nbody_test(CollisionContacts ${simulation_sources})
+  add_nbody_test(SimultaneousContacts ${simulation_sources})
+  add_nbody_test(VerletInitialization ${simulation_sources})
+  add_nbody_test(PhysicsValidation ${simulation_sources} src/Scenarios.cpp)
+  add_nbody_test(DeterministicWork ${simulation_sources}
+                 src/ParallelExecutor.cpp src/Scenarios.cpp)
+  add_nbody_test(FixedStepScheduler)
+  add_nbody_test(WorkPartition)
+  add_nbody_test(ParallelExecutor src/ParallelExecutor.cpp)
+  add_nbody_test(Scenarios src/Scenarios.cpp src/Startup.cpp)
+  add_nbody_test(CameraZoom ${control_sources})
+  # BodySelection also checks the renderer's value formatting.
+  add_nbody_test(BodySelection ${control_sources} src/Renderer.cpp
+                 ${simulation_sources} src/ParallelExecutor.cpp)
+  add_nbody_test(AppControls ${control_sources} ${simulation_sources}
+                 src/ParallelExecutor.cpp)
+
+  foreach(test_name IN ITEMS DeterministicWork ParallelExecutor BodySelection
+                             AppControls)
+    target_link_libraries(${test_name} PRIVATE Threads::Threads)
   endforeach()
-  target_sources(BodySelection PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp
-                                       src/ParallelExecutor.cpp)
-  target_link_libraries(BodySelection PRIVATE Threads::Threads)
+  foreach(test_name IN ITEMS CameraZoom BodySelection AppControls)
+    target_link_libraries(${test_name} PRIVATE sfml-graphics sfml-window
+                                               sfml-system)
+  endforeach()
+  target_include_directories(BodySelection PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}/generated"
+  )
 endif()
