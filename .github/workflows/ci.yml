@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # SFML 2.6 without the audio and network modules.
+  LINUX_PACKAGES: >-
+    libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev
+    libgl1-mesa-dev libfreetype-dev
+
+jobs:
+  release:
+    name: Release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNBODY_TEST_TIMEOUT=60
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  sanitizers:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ASan and UBSan
+            flags: -fsanitize=address,undefined -fno-sanitize-recover=undefined
+          - name: TSan
+            flags: -fsanitize=thread
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      # The sanitizer runtimes need less address randomization than the default.
+      - name: Lower address randomization
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure
+        run: >-
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DNBODY_TEST_TIMEOUT=300
+          -DCMAKE_CXX_FLAGS="${{ matrix.flags }} -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.flags }}"
+          -DCMAKE_SHARED_LINKER_FLAGS="${{ matrix.flags }}"
+      - name: Build
+        run: cmake --build build --parallel 4
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  windows-download:
+    name: Windows download
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      # Link SFML and the C++ runtime into NBody.exe so it runs on its own.
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          -DBUILD_TESTING=OFF -DBUILD_SHARED_LIBS=OFF
+          -DSFML_USE_STATIC_STD_LIBS=ON
+          '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
+      - name: Build
+        run: cmake --build build --config Release --parallel 4 --target NBody
+      - name: Package
+        run: |
+          New-Item -ItemType Directory package | Out-Null
+          Copy-Item build/bin/Release/NBody.exe package/
+          $notices = @(
+            'Third-party software in NBody.exe',
+            '',
+            'Portions of this software are copyright (c) 2023 The FreeType',
+            'Project (www.freetype.org). All rights reserved. This software is',
+            'based in part on the work of the FreeType Team, used under the',
+            'FreeType License and provided without warranty of any kind.',
+            '',
+            'The embedded Tuffy font by Thatcher Ulrich is in the public domain.',
+            '',
+            'SFML license and the libraries it uses:',
+            ''
+          )
+          $notices += Get-Content build/_deps/sfml-src/license.md -Encoding utf8
+          $notices | Set-Content package/THIRD-PARTY-NOTICES.txt -Encoding utf8
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBody-windows-x64
+          path: package/
+          if-no-files-found: error
