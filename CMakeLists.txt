@@ -10,10 +10,11 @@ find_package(Threads REQUIRED)
 
 # Fetch SFML 2.6.x
 include(FetchContent)
+set(SFML_BUILD_AUDIO OFF CACHE BOOL "Build SFML's Audio module")
+set(SFML_BUILD_NETWORK OFF CACHE BOOL "Build SFML's Network module")
 FetchContent_Declare(SFML
     GIT_REPOSITORY https://github.com/SFML/SFML.git
-    GIT_TAG 2.6.x
-    GIT_SHALLOW ON
+    GIT_TAG 05cea679aa29733c92f77d8b341994abda9e576e
     EXCLUDE_FROM_ALL
     SYSTEM
 )
@@ -44,12 +45,14 @@ target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system
 
 include(CTest)
 if(BUILD_TESTING)
+  # Debug, sanitizer and shared CI runs can need a longer limit.
+  set(NBODY_TEST_TIMEOUT 5 CACHE STRING "Per-test time limit in seconds")
   # Builds tests/<name>.cpp with the listed sources, compiled for that target.
   function(add_nbody_test name)
     add_executable(${name} tests/${name}.cpp ${ARGN})
     target_include_directories(${name} PRIVATE include)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES TIMEOUT 5)
+    set_tests_properties(${name} PROPERTIES TIMEOUT ${NBODY_TEST_TIMEOUT})
   endfunction()
 
   set(tree_sources src/Quad.cpp src/Quadtree.cpp)

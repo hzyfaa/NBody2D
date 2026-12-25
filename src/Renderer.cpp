@@ -108,7 +108,7 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   sf::Text values(formatBodyValues(body), *font, size);
   values.setPosition(labels.getPosition() + sf::Vector2f(100, 0));
   sf::Text shortcuts(interaction.isTracking()
-                         ? L"E to edit     Tracking · T to stop"
+                         ? L"E to edit     Tracking \u00b7 T to stop"
                          : L"E to edit     T to track",
                      *font, 17);
   shortcuts.setFillColor(labels.getFillColor());

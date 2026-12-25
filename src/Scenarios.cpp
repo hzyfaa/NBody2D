@@ -17,6 +17,16 @@ void validateCount(std::size_t count)
   if (count == 0 || count > std::vector<Body>().max_size())
     throw std::invalid_argument("Invalid scenario body count");
 }
+
+void sinCos(float angle, float &sin_angle, float &cos_angle)
+{
+#ifdef __APPLE__
+  __sincosf(angle, &sin_angle, &cos_angle);
+#else
+  sin_angle = std::sin(angle);
+  cos_angle = std::cos(angle);
+#endif
+}
 } // namespace
 
 std::vector<Body> Scenarios::spiral(std::size_t count, std::uint32_t seed,
@@ -43,7 +53,7 @@ std::vector<Body> Scenarios::spiral(std::size_t count, std::uint32_t seed,
         tau * arm / arms + tightness * std::log(distance / 30.0f);
 
     float sin_angle, cos_angle;
-    __sincosf(angle, &sin_angle, &cos_angle);
+    sinCos(angle, sin_angle, cos_angle);
 
     const Vec2 position = Vec2(cos_angle, sin_angle) * distance;
     const Vec2 velocity =
@@ -76,7 +86,7 @@ std::vector<Body> Scenarios::disc(std::size_t count, std::uint32_t seed,
   {
     const float angle = unit(rng) * tau;
     float sin_angle, cos_angle;
-    __sincosf(angle, &sin_angle, &cos_angle);
+    sinCos(angle, sin_angle, cos_angle);
 
     // Uniform area requires an independent, uniform squared radius.
     const float r = unit(rng) * (1.0f - t_sq) + t_sq;

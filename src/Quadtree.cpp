@@ -134,7 +134,7 @@ std::size_t Quadtree::subdivide(const std::size_t node)
 
 void Quadtree::propagate()
 {
-  for (const unsigned long node : std::ranges::reverse_view(parents))
+  for (const std::size_t node : std::ranges::reverse_view(parents))
   {
     const std::size_t i = nodes[node].children;
 

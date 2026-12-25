@@ -186,12 +186,15 @@ void checkSpiral()
 {
   const auto bodies = Scenarios::spiral(500, 42);
   checkBodies(bodies, 500, 20);
+  // The exact bits depend on Apple's math library and fused multiply-add.
+#if defined(__APPLE__) && defined(__aarch64__)
   // Pin all ten fields, including signed zeros, to the original spiral.
   std::uint64_t hash = 14695981039346656037ull;
   for (const auto &body : bodies)
     for (auto bits : std::bit_cast<Bits>(body))
       hash = (hash ^ bits) * 1099511628211ull;
   check(hash == 0x37af01717aba9b52ull, "Seed 42 spiral changed");
+#endif
   check(overlaps(bodies) == 688, "Seed 42 starting contacts changed");
 
   const auto custom = Scenarios::spiral(127, 11, 3, -0.2f);
