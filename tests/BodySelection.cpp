@@ -1,72 +1,17 @@
+#include "AppControls.h"
 #include "FixedStepScheduler.h"
+#include "InteractionTest.h"
 #include "ParallelExecutor.h"
 #include "Renderer.h"
 
 #include <array>
-#include <bit>
 #include <chrono>
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <string_view>
 
 namespace
 {
-void check(bool passed, const char *name)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s failed\n", name);
-    std::exit(EXIT_FAILURE);
-  }
-}
-
-void key(Renderer &renderer, sf::Event::EventType type, sf::Keyboard::Key code)
-{
-  sf::Event event{};
-  event.type = type;
-  event.key.code = code;
-  renderer.handleEvent(event);
-}
-
-void typeText(Renderer &renderer, std::string_view text)
-{
-  for (char c : text)
-  {
-    sf::Event event{};
-    event.type = sf::Event::TextEntered;
-    event.text.unicode = c;
-    renderer.handleEvent(event);
-  }
-}
-
-void button(Renderer &renderer, sf::Event::EventType type,
-            sf::Mouse::Button which, int x, int y)
-{
-  sf::Event event{};
-  event.type = type;
-  event.mouseButton = {which, x, y};
-  renderer.handleEvent(event);
-}
-
-void selectAt(Renderer &renderer, int x, int y)
-{
-  key(renderer, sf::Event::KeyPressed, sf::Keyboard::LShift);
-  button(renderer, sf::Event::MouseButtonPressed, sf::Mouse::Left, x, y);
-  key(renderer, sf::Event::KeyReleased, sf::Keyboard::LShift);
-  button(renderer, sf::Event::MouseButtonReleased, sf::Mouse::Left, x, y);
-}
-
-struct ManualClock
-{
-  using time_point =
-      std::chrono::time_point<ManualClock, std::chrono::nanoseconds>;
-  static inline time_point current{};
-  static time_point now() { return current; }
-};
-
 void checkReadout()
 {
   Simulation simulation{.bodies = {Body(123.5f, 2.25f, {8, -10}, {-60, 120})}};
@@ -451,15 +396,6 @@ void checkLaunchSettings()
   check(simulation.bodies.size() == 5, "Shift released in panel allows launch");
 }
 
-bool sameBody(const Body &a, const Body &b)
-{
-  using Fields = std::array<std::uint32_t, 10>;
-  for (float value : std::bit_cast<std::array<float, 10>>(a))
-    if (!std::isfinite(value))
-      return false;
-  return std::bit_cast<Fields>(a) == std::bit_cast<Fields>(b);
-}
-
 void checkTrackingMotion()
 {
   Simulation simulation{
@@ -718,20 +654,17 @@ void checkEditStep(bool paused, const std::array<std::string_view, 6> &fields,
       .bodies = {Body(12, 1, {-10, 0}, {1, 0}), Body(4, 1, {10, 0}, {-1, 0})}};
   simulation.attract();
   Renderer renderer({700, 700}, simulation);
-  FixedStepScheduler<ManualClock> scheduler;
-  if (paused)
-    scheduler.togglePause();
+  AppControls<ManualClock> controls(simulation, renderer);
   auto press = [&](sf::Keyboard::Key code)
-  {
-    key(renderer, sf::Event::KeyPressed, code);
-    scheduler.setSuspended(renderer.editingBody());
-  };
-  selectAt(renderer, 360, 350);
+  { key(controls, sf::Event::KeyPressed, code); };
+  if (paused)
+    press(sf::Keyboard::Space);
+  selectAt(controls, 360, 350);
   const auto before = simulation.bodies;
   press(sf::Keyboard::E);
-  typeText(renderer, "3");
+  typeText(controls, "3");
   press(sf::Keyboard::Escape);
-  check(!renderer.editingBody() && scheduler.isPaused() == paused &&
+  check(!renderer.editingBody() && controls.isPaused() == paused &&
             sameBody(simulation.bodies[1], before[1]) &&
             renderer.selectedBody() == &simulation.bodies[1],
         "Escape restores pause and keeps the selected body");
@@ -739,18 +672,19 @@ void checkEditStep(bool paused, const std::array<std::string_view, 6> &fields,
   press(sf::Keyboard::E);
   for (auto field : fields)
   {
-    typeText(renderer, field);
+    typeText(controls, field);
     press(sf::Keyboard::Tab);
   }
   ManualClock::current += std::chrono::seconds(5);
-  scheduler.advance([] { check(false, "advanced during edit"); });
-  check(scheduler.isPaused() && sameBody(simulation.bodies[1], before[1]),
+  controls.advance();
+  check(controls.isPaused() && sameBody(simulation.bodies[0], before[0]) &&
+            sameBody(simulation.bodies[1], before[1]),
         "draft stays private while suspended");
   press(sf::Keyboard::Enter);
-  scheduler.advance([] { check(false, "caught up on exit"); });
+  controls.advance();
   Body expected = edited;
   expected.acceleration = before[1].acceleration;
-  check(!renderer.editingBody() && scheduler.isPaused() == paused &&
+  check(!renderer.editingBody() && controls.isPaused() == paused &&
             renderer.selectedBody() == &simulation.bodies[1] &&
             sameBody(simulation.bodies[0], before[0]) &&
             sameBody(simulation.bodies[1], expected),
@@ -760,9 +694,9 @@ void checkEditStep(bool paused, const std::array<std::string_view, 6> &fields,
   fresh.update();
   ParallelExecutor pool(2, 1);
   if (paused)
-    scheduler.requestStep();
+    press(sf::Keyboard::Period);
   ManualClock::current += std::chrono::milliseconds(17);
-  scheduler.advance([&] { simulation.update(pool); });
+  controls.advance(pool);
   for (std::size_t i = 0; i < fresh.bodies.size(); ++i)
     check(sameBody(simulation.bodies[i], fresh.bodies[i]),
           "first step after edit matches fresh serial state bitwise");

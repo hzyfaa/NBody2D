@@ -4,7 +4,7 @@
 #include <iostream>
 #include <span>
 
-#include "FixedStepScheduler.h"
+#include "AppControls.h"
 #include "ParallelExecutor.h"
 #include "Renderer.h"
 #include "Startup.h"
@@ -28,7 +28,7 @@ int main(int argc, char *argv[])
 
   ParallelExecutor pool;
   Renderer renderer(window.getSize(), *simulation);
-  FixedStepScheduler scheduler;
+  AppControls controls(*simulation, renderer);
 
   // *** main loop ***
   while (window.isOpen())
@@ -38,29 +38,12 @@ int main(int argc, char *argv[])
     {
       if (event.type == sf::Event::Closed)
         return 0;
-      const bool was_paused = scheduler.isPaused();
-      if (!renderer.editingBody() && event.type == sf::Event::KeyPressed)
-      {
-        if (event.key.code == sf::Keyboard::Space)
-          scheduler.togglePause();
-        else if (event.key.code == sf::Keyboard::Period)
-          scheduler.requestStep();
-        else if (event.key.code == sf::Keyboard::R)
-          renderer.resetCamera();
-      }
-      renderer.handleEvent(event);
-      scheduler.setSuspended(renderer.editingBody());
-      if (scheduler.isPaused() != was_paused)
-        window.setTitle(scheduler.isPaused() ? "N-Body Simulation (Paused)"
-                                             : "N-Body Simulation");
+      if (controls.handleEvent(event))
+        window.setTitle(controls.isPaused() ? "N-Body Simulation (Paused)"
+                                            : "N-Body Simulation");
     }
 
-    scheduler.advance(
-        [&]
-        {
-          if (!simulation->bodies.empty())
-            simulation->update(pool);
-        });
+    controls.advance(pool);
     window.clear();
     renderer.update(window);
     window.display();

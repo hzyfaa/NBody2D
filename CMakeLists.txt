@@ -75,7 +75,7 @@ if(BUILD_TESTING)
   target_sources(Scenarios PRIVATE src/Scenarios.cpp src/Startup.cpp)
   target_link_libraries(ParallelExecutor PRIVATE Threads::Threads)
 
-  foreach(test_name IN ITEMS CameraZoom BodySelection)
+  foreach(test_name IN ITEMS CameraZoom BodySelection AppControls)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp
                    src/Renderer.cpp src/BodyPanel.cpp)
     target_include_directories(${test_name} PRIVATE
@@ -85,7 +85,9 @@ if(BUILD_TESTING)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
-  target_sources(BodySelection PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp
-                                       src/ParallelExecutor.cpp)
-  target_link_libraries(BodySelection PRIVATE Threads::Threads)
+  foreach(test_name IN ITEMS BodySelection AppControls)
+    target_sources(${test_name} PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp
+                                        src/ParallelExecutor.cpp)
+    target_link_libraries(${test_name} PRIVATE Threads::Threads)
+  endforeach()
 endif()
