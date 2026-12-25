@@ -1,6 +1,6 @@
 #ifndef NODE_H
 #define NODE_H
-#include <iostream>
+#include <cstddef>
 
 #include "Quad.h"
 #include "Vec2.h"
