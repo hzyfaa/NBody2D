@@ -2,7 +2,7 @@
 #define APP_CONTROLS_H
 
 #include "FixedStepScheduler.h"
-#include "Renderer.h"
+#include "InteractionController.h"
 #include "Simulation.h"
 #include "WorkPartition.h"
 #include <SFML/Window/Event.hpp>
@@ -12,12 +12,12 @@
 template <typename Clock = std::chrono::steady_clock> class AppControls
 {
   Simulation &simulation;
-  Renderer &renderer;
+  InteractionController &interaction;
   FixedStepScheduler<Clock> scheduler;
 
 public:
-  AppControls(Simulation &t_simulation, Renderer &t_renderer)
-      : simulation(t_simulation), renderer(t_renderer)
+  AppControls(Simulation &t_simulation, InteractionController &t_interaction)
+      : simulation(t_simulation), interaction(t_interaction)
   {
   }
 
@@ -27,18 +27,18 @@ public:
   bool handleEvent(const sf::Event &event)
   {
     const bool was_paused = scheduler.isPaused();
-    if (!renderer.editingBody() && event.type == sf::Event::KeyPressed)
+    if (!interaction.editingBody() && event.type == sf::Event::KeyPressed)
     {
       if (event.key.code == sf::Keyboard::Space)
         scheduler.togglePause();
       else if (event.key.code == sf::Keyboard::Period)
         scheduler.requestStep();
       else if (event.key.code == sf::Keyboard::R)
-        renderer.resetCamera();
+        interaction.resetCamera();
     }
-    renderer.handleEvent(event);
+    interaction.handleEvent(event);
     // Per event, so a panel opened and closed in one poll still resets.
-    scheduler.setSuspended(renderer.editingBody());
+    scheduler.setSuspended(interaction.editingBody());
     return scheduler.isPaused() != was_paused;
   }
 
@@ -51,7 +51,7 @@ public:
           if (!simulation.bodies.empty())
             simulation.update(executor);
         });
-    renderer.updateTracking();
+    interaction.updateTracking();
   }
 };
 

@@ -77,7 +77,7 @@ if(BUILD_TESTING)
 
   foreach(test_name IN ITEMS CameraZoom BodySelection AppControls)
     add_executable(${test_name} tests/${test_name}.cpp src/Camera.cpp
-                   src/Renderer.cpp src/BodyPanel.cpp)
+                   src/InteractionController.cpp src/BodyPanel.cpp)
     target_include_directories(${test_name} PRIVATE
       include "${CMAKE_CURRENT_BINARY_DIR}/generated"
     )
@@ -85,6 +85,8 @@ if(BUILD_TESTING)
     add_test(NAME ${test_name} COMMAND ${test_name})
     set_tests_properties(${test_name} PROPERTIES TIMEOUT 5)
   endforeach()
+  # BodySelection also checks the renderer's value formatting.
+  target_sources(BodySelection PRIVATE src/Renderer.cpp)
   foreach(test_name IN ITEMS BodySelection AppControls)
     target_sources(${test_name} PRIVATE src/Simulation.cpp src/Quad.cpp src/Quadtree.cpp
                                         src/ParallelExecutor.cpp)

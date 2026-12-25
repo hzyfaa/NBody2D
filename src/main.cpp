@@ -5,6 +5,7 @@
 #include <span>
 
 #include "AppControls.h"
+#include "InteractionController.h"
 #include "ParallelExecutor.h"
 #include "Renderer.h"
 #include "Startup.h"
@@ -27,8 +28,9 @@ int main(int argc, char *argv[])
   window.setKeyRepeatEnabled(false);
 
   ParallelExecutor pool;
-  Renderer renderer(window.getSize(), *simulation);
-  AppControls controls(*simulation, renderer);
+  InteractionController interaction(window.getSize(), *simulation);
+  Renderer renderer(*simulation, interaction);
+  AppControls controls(*simulation, interaction);
 
   // *** main loop ***
   while (window.isOpen())
@@ -45,7 +47,7 @@ int main(int argc, char *argv[])
 
     controls.advance(pool);
     window.clear();
-    renderer.update(window);
+    renderer.draw(window);
     window.display();
   }
 

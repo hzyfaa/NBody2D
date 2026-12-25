@@ -48,8 +48,7 @@ auto key(Target &target, sf::Event::EventType type, sf::Keyboard::Key code)
   return target.handleEvent(event);
 }
 
-template <typename Target>
-void typeText(Target &target, std::string_view text)
+template <typename Target> void typeText(Target &target, std::string_view text)
 {
   for (char c : text)
   {

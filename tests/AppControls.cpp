@@ -1,4 +1,5 @@
 #include "AppControls.h"
+#include "InteractionController.h"
 #include "InteractionTest.h"
 #include "ParallelExecutor.h"
 
@@ -16,12 +17,12 @@ using namespace std::chrono_literals;
 struct App
 {
   Simulation simulation;
-  Renderer renderer;
+  InteractionController interaction;
   AppControls<ManualClock> controls;
 
   explicit App(std::vector<Body> t_bodies)
       : simulation{.bodies = std::move(t_bodies)},
-        renderer({700, 700}, simulation), controls(simulation, renderer)
+        interaction({700, 700}, simulation), controls(simulation, interaction)
   {
   }
 
@@ -84,7 +85,7 @@ struct App
 
   bool selected(std::size_t index) const
   {
-    return renderer.selectedBody() == &simulation.bodies[index];
+    return interaction.selectedBody() == &simulation.bodies[index];
   }
 };
 
@@ -105,7 +106,7 @@ void checkPanelMatrix(bool paused, bool edit, bool apply, bool mouse)
   const auto before = app.simulation.bodies;
   check(app.press(edit ? sf::Keyboard::E : sf::Keyboard::B) == !paused,
         "opening reports only an effective change");
-  check(app.renderer.editingBody() && app.controls.isPaused(), "suspended");
+  check(app.interaction.editingBody() && app.controls.isPaused(), "suspended");
   typeText(app, "3");
   app.frame(5s);
   check(sameBody(app.simulation.bodies[0], before[0]) &&
@@ -124,7 +125,7 @@ void checkPanelMatrix(bool paused, bool edit, bool apply, bool mouse)
   else
     changed = app.press(apply ? sf::Keyboard::Enter : sf::Keyboard::Escape);
   check(changed == !paused, "closing reports only an effective change");
-  check(!app.renderer.editingBody() && app.controls.isPaused() == paused,
+  check(!app.interaction.editingBody() && app.controls.isPaused() == paused,
         "prior pause restored");
   check(app.simulation.bodies.size() == 2, "panel exit never launches");
 
@@ -238,7 +239,7 @@ void checkShiftAndFocus()
   app.press(sf::Keyboard::B);
   typeText(app, "9");
   app.loseFocus();
-  check(app.renderer.editingBody(), "focus loss keeps draft");
+  check(app.interaction.editingBody(), "focus loss keeps draft");
   app.press(sf::Keyboard::Enter);
   app.click(600, 600);
   check(app.simulation.bodies.back().mass == 9, "draft applied");
@@ -250,7 +251,7 @@ void checkShiftAndFocus()
   app.press(sf::Keyboard::Tab);
   typeText(app, "1e99");
   app.press(sf::Keyboard::Enter);
-  check(app.renderer.editingBody() &&
+  check(app.interaction.editingBody() &&
             sameBody(app.simulation.bodies[0], original),
         "invalid field blocks the whole edit");
 }
@@ -292,7 +293,7 @@ void checkTracking()
 
   app.press(sf::Keyboard::T);
   app.press(sf::Keyboard::Escape);
-  check(!app.renderer.selectedBody(), "Escape clears selection");
+  check(!app.interaction.selectedBody(), "Escape clears selection");
   app.press(sf::Keyboard::Period);
   app.frame();
   selectAt(app, 360, 350);
