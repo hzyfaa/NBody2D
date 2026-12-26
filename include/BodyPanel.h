@@ -2,6 +2,7 @@
 #define BODY_PANEL_H
 
 #include "Body.h"
+
 #include <SFML/Graphics.hpp>
 #include <array>
 #include <cstddef>
@@ -40,6 +41,13 @@ private:
   void show(std::array<float, 6> values);
   void focus(std::size_t field);
   void apply(std::span<Body> bodies);
+  void handleClick(const sf::Event::MouseButtonEvent &click,
+                   std::span<Body> bodies);
+  void handleKey(const sf::Event::KeyEvent &press, std::span<Body> bodies);
+  void handleText(sf::Uint32 c);
+  void drawField(sf::RenderTarget &target, const sf::Font &font,
+                 sf::Vector2f origin, sf::FloatRect rect,
+                 std::size_t index) const;
 };
 
 #endif

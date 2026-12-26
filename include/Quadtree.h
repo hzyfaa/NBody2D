@@ -1,14 +1,15 @@
 #ifndef QUADTREE_H
 #define QUADTREE_H
+
+#include "Body.h"
+#include "Node.h"
+#include "WorkPartition.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <unordered_map>
 #include <vector>
-
-#include "Body.h"
-#include "Node.h"
-#include "WorkPartition.h"
 
 class Quadtree
 {
@@ -37,7 +38,9 @@ class Quadtree
 
 public:
   Quadtree(const float t_theta_sq, const float t_epsilon_sq)
-      : theta_sq(t_theta_sq), epsilon_sq(t_epsilon_sq) {};
+      : theta_sq(t_theta_sq), epsilon_sq(t_epsilon_sq)
+  {
+  }
 
   float theta_sq;
   float epsilon_sq;

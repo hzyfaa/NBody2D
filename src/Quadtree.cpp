@@ -29,7 +29,7 @@ void Quadtree::clear(Quad quad)
   parents.clear();
   buckets.clear();
   nodes.emplace_back(quad, 0);
-};
+}
 
 void Quadtree::addToBucket(const std::size_t node, const Source source)
 {
@@ -111,7 +111,7 @@ void Quadtree::insert(const Vec2 body_position, const float body_mass)
       return;
     }
   }
-};
+}
 
 std::size_t Quadtree::subdivide(const std::size_t node)
 {
@@ -130,7 +130,7 @@ std::size_t Quadtree::subdivide(const std::size_t node)
   }
 
   return children;
-};
+}
 
 void Quadtree::propagate()
 {
@@ -151,7 +151,7 @@ void Quadtree::propagate()
       nodes[node].position /= mass;
     }
   }
-};
+}
 
 Vec2 Quadtree::acceleration(const Vec2 position) const
 {
@@ -191,7 +191,7 @@ Vec2 Quadtree::acceleration(const Vec2 position) const
     }
   }
   return result;
-};
+}
 
 void Quadtree::appendSubtree(const std::size_t node)
 {

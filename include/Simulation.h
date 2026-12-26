@@ -1,14 +1,15 @@
 #ifndef SIMULATION_H
 #define SIMULATION_H
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <vector>
 
 #include "Body.h"
 #include "Quadtree.h"
 #include "Scenarios.h"
 #include "WorkPartition.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 class Simulation
 {
