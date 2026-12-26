@@ -11,40 +11,89 @@ Interactive 2D N-body simulation built using C++ and SFML
 - Interactive body spawning and editing
 
 ## Requirements
-- C++20 with `<format>`
-- SFML 2.6.x (fetched via CMake)
-- CMake 3.28 or later
 
-## Installation
+- CMake 3.28 or later and Git
+- A C++20 compiler with `<format>`
+- An internet connection for the first configure, which fetches SFML 2.6
 
-1. Clone repo
+| System | Tested in CI with |
+| --- | --- |
+| Windows x64 (Windows Server 2022 runner) | Visual Studio 2022, MSVC 19.44 |
+| Ubuntu 24.04 x64 | GCC 13.3 |
+| macOS 15 arm64 | Apple Clang 17 |
 
-    ```
-    git clone https://github.com/hzyfaa/NBody2D.git
-    cd Nbody2D
-    ```
-2. Create build directory
+CI builds and runs the automated tests. It does not open the window or
+check keyboard and mouse input.
 
-    ```
-    cmake -B build -S .
-    ```
-    
-3. Build project
+## Build and run
 
-    ```
-    cmake --build build
-    ```
-    
-4. Run
+Clone the repository.
 
-    ```
-    ./build/bin/NBody
-    ```
+```
+git clone https://github.com/hzyfaa/NBody2D.git
+cd NBody2D
+```
+
+### macOS and Linux
+
+On macOS, install Apple's command line tools (`xcode-select --install`) and
+CMake. On Ubuntu, install the compiler and SFML's dependencies.
+
+```
+sudo apt-get update
+sudo apt-get install build-essential cmake git libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libgl1-mesa-dev libfreetype-dev
+```
+
+Then build and run.
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+./build/bin/NBody
+```
+
+### Windows
+
+Install Visual Studio 2022 with the **Desktop development with C++**
+workload, CMake and Git. Then run these commands.
+
+```bat
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+build\bin\Release\NBody.exe
+```
+
+### Windows download
+
+To run without building, open the latest successful run on the
+[Actions page](https://github.com/hzyfaa/NBody2D/actions/workflows/ci.yml?query=branch%3Amain),
+download the `NBody-windows-x64` artifact and extract it. Run `NBody.exe`.
+Downloading needs a GitHub account, and artifacts expire after a while.
+The program is unsigned, so Windows SmartScreen may show a warning.
+
+## Tests
+
+On macOS and Linux, after building:
+
+```
+ctest --test-dir build --output-on-failure
+```
+
+On Windows:
+
+```bat
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Each test has a 5 second limit. For Debug, sanitizer or slow machines, set a
+longer one when configuring, for example `-DNBODY_TEST_TIMEOUT=300`.
 
 ## Usage
 
-Run `./build/bin/NBody` without arguments to start the 500-body spiral
-with seed 42. To choose a different starting scene, use one of these commands.
+Run the program without arguments to start the 500-body spiral with seed 42.
+To choose a different starting scene, use one of these commands. On Windows,
+replace `./build/bin/NBody` with `build\bin\Release\NBody.exe`, or with
+`.\NBody.exe` for the download.
 
 | Command | Starting scene |
 | --- | --- |
@@ -179,7 +228,7 @@ overlap, and a small correction can round away in single precision.
 ## Physics validation
 
 Run `ctest --test-dir build -R PhysicsValidation --output-on-failure` after
-building with tests enabled. The test checks every step over 60 simulated
+building with tests enabled (add `-C Release` on Windows). The test checks every step over 60 simulated
 seconds and fails if any pair touches or overlaps at a sampled state.
 
 ### Circular orbit
@@ -225,3 +274,15 @@ differently for each target, so forces can lose pairwise symmetry.
 These limits cover the specified collision-free trajectories. They give
 no bound on individual force errors in larger systems, close encounters
 or long-term drift. Inelastic collisions can dissipate energy.
+
+## Known limitations
+
+- Dense clusters can stay overlapped. The collision solver works to a limited
+  effort each step, bounces can be suppressed and positions can stall.
+- A small overlap correction or velocity change can round away in single
+  precision.
+- Gravity uses Barnes–Hut with theta 0.5. Total behavior is checked on the
+  cases above, but the force on an individual body can have a large relative
+  error.
+- Seeded scenes and long trajectories can differ slightly between systems,
+  because compilers and math libraries round differently.
