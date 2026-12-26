@@ -1,13 +1,14 @@
 #include "BodyPanel.h"
 
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <ios>
+#include <locale>
 #include <span>
+#include <sstream>
 #include <string>
-#include <system_error>
 
 namespace
 {
@@ -44,6 +45,20 @@ std::string formatValue(float value)
   if (std::abs(value) <= 1e6f && value == std::trunc(value))
     return std::format("{:.0f}", value);
   return std::format("{}", value);
+}
+
+// Older Apple toolchains lack std::from_chars for float.
+bool parseValue(const std::string &field, float &value)
+{
+  std::istringstream stream(field);
+  stream.imbue(std::locale::classic());
+  stream >> std::noskipws >> value;
+  // Libraries disagree on underflow, so reject every value too small to be
+  // a normal float.
+  const bool underflow = std::fpclassify(value) == FP_SUBNORMAL ||
+                         (value == 0 && field.find_first_of("123456789") <
+                                            field.find_first_of("eE"));
+  return !stream.fail() && stream.eof() && !underflow;
 }
 } // namespace
 
@@ -85,14 +100,8 @@ void BodyPanel::apply(std::span<Body> bodies)
     // An orbit can take an unchanged coordinate beyond the input limits.
     if (field == formatValue(original[i]) && std::isfinite(original[i]))
       continue;
-    const char *end = field.data() + field.size();
-    const char *begin = field.data();
-    if (field.size() > 1 && field[0] == '+' && field[1] != '-')
-      ++begin;
-    const auto result = std::from_chars(begin, end, draft[i]);
-    if (result.ec != std::errc{} || result.ptr != end ||
-        !std::isfinite(draft[i]) || draft[i] < properties[i].minimum ||
-        draft[i] > properties[i].maximum)
+    if (!parseValue(field, draft[i]) || !std::isfinite(draft[i]) ||
+        draft[i] < properties[i].minimum || draft[i] > properties[i].maximum)
     {
       focus(i);
       invalid = true;

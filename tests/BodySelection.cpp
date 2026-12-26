@@ -638,7 +638,8 @@ void checkEditControls()
   press(sf::Keyboard::E);
   typeText(interaction, "21");
   click(330, 510);
-  for (auto invalid : {"-1000001", "1000001", "-", "+-2", "1e99", "1.2.3"})
+  for (auto invalid : {"-1000001", "1000001", "-", "+-2", "1e99", "1.2.3",
+                       "++2", "1e", "1e+", ".", "1e-99", "1e-40"})
   {
     typeText(interaction, invalid);
     press(sf::Keyboard::Enter);
