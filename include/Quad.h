@@ -1,7 +1,9 @@
 #ifndef QUAD_H
 #define QUAD_H
+
 #include "Body.h"
 #include "Vec2.h"
+
 #include <array>
 #include <vector>
 

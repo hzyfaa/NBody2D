@@ -1,8 +1,10 @@
 #ifndef INTERACTION_CONTROLLER_H
 #define INTERACTION_CONTROLLER_H
+
 #include "BodyPanel.h"
 #include "Camera.h"
 #include "Simulation.h"
+
 #include <SFML/Graphics.hpp>
 #include <cstddef>
 #include <optional>
@@ -41,6 +43,12 @@ private:
   std::optional<std::size_t> selected_index;
   bool tracking = false;
 
+  void handleKey(sf::Keyboard::Key key);
+  void handleWheel(const sf::Event::MouseWheelScrollEvent &wheel);
+  void handleMouseButton(const sf::Event::MouseButtonEvent &button,
+                         bool pressed);
+  void handlePanButton(Vec2 cursor, bool pressed);
+  void handleLaunchButton(Vec2 cursor, bool pressed);
   void selectBodyAt(Vec2 cursor);
 };
 

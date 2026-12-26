@@ -1,5 +1,6 @@
 #include "Camera.h"
 #include "InteractionController.h"
+#include "TestCheck.h"
 
 #include <cmath>
 #include <cstdio>
@@ -8,15 +9,6 @@
 
 namespace
 {
-void check(bool passed, const char *name)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s failed\n", name);
-    std::exit(EXIT_FAILURE);
-  }
-}
-
 void checkPoint(Vec2 actual, Vec2 expected, const char *name)
 {
   if (std::abs(actual.x - expected.x) < 0.001f &&

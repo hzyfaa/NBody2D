@@ -1,4 +1,5 @@
 #include "ParallelExecutor.h"
+#include "TestCheck.h"
 
 #include <array>
 #include <atomic>
@@ -11,15 +12,6 @@
 
 namespace
 {
-void check(bool passed, const char *message)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s\n", message);
-    std::exit(EXIT_FAILURE);
-  }
-}
-
 void checkRanges(const ParallelExecutor &executor, std::size_t items,
                  std::size_t workers)
 {

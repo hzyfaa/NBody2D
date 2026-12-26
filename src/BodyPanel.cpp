@@ -40,6 +40,30 @@ constexpr Property properties[] = {
     {"Position X", -1e6f, 1e6f}, {"Position Y", -1e6f, 1e6f},
     {"Velocity X", -1e6f, 1e6f}, {"Velocity Y", -1e6f, 1e6f}};
 
+const sf::Color accent(135, 222, 247), muted(168, 190, 208);
+const sf::Color edge(65, 88, 108), error(255, 150, 132);
+
+void drawBox(sf::RenderTarget &target, sf::Vector2f origin, sf::FloatRect rect,
+             sf::Color color, sf::Color border)
+{
+  sf::RectangleShape shape({rect.width, rect.height});
+  shape.setPosition(origin + sf::Vector2f(rect.left, rect.top));
+  shape.setFillColor(color);
+  shape.setOutlineThickness(-1);
+  shape.setOutlineColor(border);
+  target.draw(shape);
+}
+
+void drawLabel(sf::RenderTarget &target, const sf::Font &font,
+               sf::Vector2f position, const std::string &text, unsigned size,
+               sf::Color color)
+{
+  sf::Text line(text, font, size);
+  line.setPosition(position);
+  line.setFillColor(color);
+  target.draw(line);
+}
+
 std::string formatValue(float value)
 {
   if (std::abs(value) <= 1e6f && value == std::trunc(value))
@@ -126,56 +150,66 @@ void BodyPanel::apply(std::span<Body> bodies)
 
 void BodyPanel::handleEvent(const sf::Event &event, std::span<Body> bodies)
 {
-  auto &text = fields[active];
   if (event.type == sf::Event::MouseButtonPressed &&
       event.mouseButton.button == sf::Mouse::Left)
-  {
-    const Layout layout(center, fieldCount());
-    const auto point =
-        sf::Vector2f(event.mouseButton.x, event.mouseButton.y) - layout.origin;
-    for (std::size_t i = 0; i < fieldCount(); ++i)
-      if (layout.input(i).contains(point))
-        focus(i);
-    if (layout.apply_button.contains(point))
-      apply(bodies);
-    else if (layout.cancel_button.contains(point))
-      open = false;
-  }
+    handleClick(event.mouseButton, bodies);
   else if (event.type == sf::Event::KeyPressed)
-  {
-    const auto key = event.key.code;
-    if (key == sf::Keyboard::Escape)
-      open = false;
-    else if (key == sf::Keyboard::Enter)
-      apply(bodies);
-    else if (key == sf::Keyboard::Tab)
-      focus((active + (event.key.shift ? fieldCount() - 1 : 1)) % fieldCount());
-    else if (key == sf::Keyboard::A && (event.key.control || event.key.system))
-      focus(active);
-    else if (key == sf::Keyboard::Backspace || key == sf::Keyboard::Delete)
-    {
-      if (select_all)
-        text.clear();
-      else if (!text.empty())
-        text.pop_back();
-      select_all = invalid = false;
-    }
-  }
+    handleKey(event.key, bodies);
   else if (event.type == sf::Event::TextEntered)
+    handleText(event.text.unicode);
+}
+
+void BodyPanel::handleClick(const sf::Event::MouseButtonEvent &click,
+                            std::span<Body> bodies)
+{
+  const Layout layout(center, fieldCount());
+  const auto point = sf::Vector2f(click.x, click.y) - layout.origin;
+  for (std::size_t i = 0; i < fieldCount(); ++i)
+    if (layout.input(i).contains(point))
+      focus(i);
+  if (layout.apply_button.contains(point))
+    apply(bodies);
+  else if (layout.cancel_button.contains(point))
+    open = false;
+}
+
+void BodyPanel::handleKey(const sf::Event::KeyEvent &press,
+                          std::span<Body> bodies)
+{
+  const auto key = press.code;
+  if (key == sf::Keyboard::Escape)
+    open = false;
+  else if (key == sf::Keyboard::Enter)
+    apply(bodies);
+  else if (key == sf::Keyboard::Tab)
+    focus((active + (press.shift ? fieldCount() - 1 : 1)) % fieldCount());
+  else if (key == sf::Keyboard::A && (press.control || press.system))
+    focus(active);
+  else if (key == sf::Keyboard::Backspace || key == sf::Keyboard::Delete)
   {
-    const auto c = event.text.unicode;
-    // The E shortcut also emits a text event. Exponents need a mantissa.
-    if ((c == 'e' || c == 'E') && (select_all || text.empty()))
-      return;
-    if ((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' ||
-        c == '-' || c == '+')
-    {
-      if (select_all)
-        text.clear();
-      if (text.size() < 15)
-        text += static_cast<char>(c);
-      select_all = invalid = false;
-    }
+    auto &text = fields[active];
+    if (select_all)
+      text.clear();
+    else if (!text.empty())
+      text.pop_back();
+    select_all = invalid = false;
+  }
+}
+
+void BodyPanel::handleText(sf::Uint32 c)
+{
+  auto &text = fields[active];
+  // The E shortcut also emits a text event. Exponents need a mantissa.
+  if ((c == 'e' || c == 'E') && (select_all || text.empty()))
+    return;
+  if ((c >= '0' && c <= '9') || c == '.' || c == 'e' || c == 'E' || c == '-' ||
+      c == '+')
+  {
+    if (select_all)
+      text.clear();
+    if (text.size() < 15)
+      text += static_cast<char>(c);
+    select_all = invalid = false;
   }
 }
 
@@ -183,26 +217,12 @@ void BodyPanel::draw(sf::RenderTarget &target, const sf::Font &font) const
 {
   const Layout layout(center, fieldCount());
   const auto origin = layout.origin;
-  const sf::Color accent(135, 222, 247), muted(168, 190, 208);
-  const sf::Color edge(65, 88, 108), error(255, 150, 132);
   auto box = [&](sf::FloatRect rect, sf::Color color,
                  sf::Color border = sf::Color::Transparent)
-  {
-    sf::RectangleShape shape({rect.width, rect.height});
-    shape.setPosition(origin + sf::Vector2f(rect.left, rect.top));
-    shape.setFillColor(color);
-    shape.setOutlineThickness(-1);
-    shape.setOutlineColor(border);
-    target.draw(shape);
-  };
+  { drawBox(target, origin, rect, color, border); };
   auto label = [&](const std::string &text, float x, float y, unsigned size,
                    sf::Color color)
-  {
-    sf::Text line(text, font, size);
-    line.setPosition(origin + sf::Vector2f(x, y));
-    line.setFillColor(color);
-    target.draw(line);
-  };
+  { drawLabel(target, font, origin + sf::Vector2f(x, y), text, size, color); };
 
   box({-origin, sf::Vector2f(target.getSize())}, {0, 4, 10, 165});
   box({{}, layout.size}, {13, 23, 34}, edge);
@@ -212,29 +232,41 @@ void BodyPanel::draw(sf::RenderTarget &target, const sf::Font &font) const
                      : "Applies to new bodies only",
         24, 51, 17, muted);
   for (std::size_t i = 0; i < fieldCount(); ++i)
-  {
-    const auto rect = layout.input(i);
-    const auto &property = properties[i];
-    const bool focused = active == i;
-    const auto color = focused ? (invalid ? error : accent) : edge;
-    label(property.label, 24, rect.top + 7, 20, sf::Color::White);
-    box(rect, {6, 14, 23}, color);
-    const float x = rect.left + 12;
-    const float width =
-        sf::Text(fields[i], font, 20).findCharacterPos(fields[i].size()).x;
-    if (focused && select_all)
-      box({x - 2, rect.top + 7, width + 6, 28}, {36, 82, 112});
-    else if (focused)
-      box({x + width + 2, rect.top + 10, 1, 22}, accent);
-    label(fields[i], x, rect.top + 7, 20, sf::Color::White);
-    const bool show_error = focused && invalid;
-    label(std::format("{}{} to {}", show_error ? "Enter " : "",
-                      formatValue(property.minimum),
-                      formatValue(property.maximum)),
-          rect.left, rect.top + 44, 15, show_error ? error : muted);
-  }
+    drawField(target, font, origin, layout.input(i), i);
   box(layout.cancel_button, {25, 40, 55}, edge);
   box(layout.apply_button, accent);
   label("Cancel", 80, layout.cancel_button.top + 8, 19, sf::Color::White);
   label("Apply", 269, layout.apply_button.top + 8, 19, {6, 22, 34});
+}
+
+void BodyPanel::drawField(sf::RenderTarget &target, const sf::Font &font,
+                          sf::Vector2f origin, sf::FloatRect rect,
+                          std::size_t index) const
+{
+  auto box = [&](sf::FloatRect area, sf::Color color,
+                 sf::Color border = sf::Color::Transparent)
+  { drawBox(target, origin, area, color, border); };
+  auto label = [&](const std::string &text, float x, float y, unsigned size,
+                   sf::Color color)
+  { drawLabel(target, font, origin + sf::Vector2f(x, y), text, size, color); };
+
+  const auto &property = properties[index];
+  const bool focused = active == index;
+  const auto color = focused ? (invalid ? error : accent) : edge;
+  label(property.label, 24, rect.top + 7, 20, sf::Color::White);
+  box(rect, {6, 14, 23}, color);
+  const float x = rect.left + 12;
+  const float width = sf::Text(fields[index], font, 20)
+                          .findCharacterPos(fields[index].size())
+                          .x;
+  if (focused && select_all)
+    box({x - 2, rect.top + 7, width + 6, 28}, {36, 82, 112});
+  else if (focused)
+    box({x + width + 2, rect.top + 10, 1, 22}, accent);
+  label(fields[index], x, rect.top + 7, 20, sf::Color::White);
+  const bool show_error = focused && invalid;
+  label(std::format("{}{} to {}", show_error ? "Enter " : "",
+                    formatValue(property.minimum),
+                    formatValue(property.maximum)),
+        rect.left, rect.top + 44, 15, show_error ? error : muted);
 }

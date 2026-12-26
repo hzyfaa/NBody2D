@@ -1,5 +1,6 @@
 #ifndef BODY_H
 #define BODY_H
+
 #include "Vec2.h"
 
 struct Body
@@ -19,7 +20,9 @@ struct Body
   Body(const float t_mass, const float t_radius, const Vec2 t_position,
        const Vec2 t_velocity)
       : mass(t_mass), radius(t_radius), position(t_position),
-        velocity(t_velocity) {};
+        velocity(t_velocity)
+  {
+  }
 
   void updatePosition(const float dt)
   {

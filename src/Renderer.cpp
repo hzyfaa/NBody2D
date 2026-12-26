@@ -76,6 +76,14 @@ void Renderer::drawBodies(sf::RenderWindow &window)
 
 void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
 {
+  const sf::FloatRect ring = drawRing(window, body);
+  if (!interaction.editingBody())
+    drawReadout(window, body, ring);
+}
+
+sf::FloatRect Renderer::drawRing(sf::RenderWindow &window,
+                                 const Body &body) const
+{
   const Camera &camera = interaction.view();
   const Vec2 center = camera.worldToScreen(body.position);
   const float radius = std::max(6.0f, body.radius * camera.scale() + 3.0f);
@@ -86,10 +94,13 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   ring.setOutlineColor(sf::Color::Cyan);
   ring.setOutlineThickness(2.0f);
   window.draw(ring);
+  return ring.getGlobalBounds();
+}
 
-  if (interaction.editingBody())
-    return;
-
+// Moves to the bottom when the top corner would cover the selection ring.
+void Renderer::drawReadout(sf::RenderWindow &window, const Body &body,
+                           const sf::FloatRect &ring) const
+{
   const auto *font = bodyFont();
   if (!font)
     return;
@@ -99,7 +110,7 @@ void Renderer::drawSelection(sf::RenderWindow &window, const Body &body) const
   sf::RectangleShape panel({420.0f, 154.0f});
   panel.setPosition(margin, margin);
   panel.setFillColor(sf::Color(13, 23, 34, 225));
-  if (panel.getGlobalBounds().intersects(ring.getGlobalBounds()))
+  if (panel.getGlobalBounds().intersects(ring))
     panel.setPosition(margin, window.getSize().y - panel.getSize().y - margin);
 
   sf::Text labels("Mass\nRadius\nPosition\nVelocity", *font, size);

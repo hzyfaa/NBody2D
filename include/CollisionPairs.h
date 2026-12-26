@@ -1,5 +1,6 @@
 #ifndef COLLISION_PAIRS_H
 #define COLLISION_PAIRS_H
+
 #include "Body.h"
 
 #include <algorithm>

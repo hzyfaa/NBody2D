@@ -1,4 +1,5 @@
 #include "Quadtree.h"
+#include "TestCheck.h"
 
 #include <cmath>
 #include <cstddef>
@@ -22,15 +23,6 @@ void operator delete(void *memory, std::size_t) noexcept { std::free(memory); }
 
 namespace
 {
-void check(bool passed, const char *message)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s\n", message);
-    std::exit(EXIT_FAILURE);
-  }
-}
-
 void checkInsertion(Quadtree &tree, const std::vector<Body> &bodies)
 {
   tree.clear(Quad::newContaining(bodies));

@@ -1,7 +1,9 @@
 #ifndef RENDERER_H
 #define RENDERER_H
+
 #include "InteractionController.h"
 #include "Simulation.h"
+
 #include <SFML/Graphics.hpp>
 #include <string>
 #include <vector>
@@ -25,6 +27,9 @@ private:
 
   void drawBodies(sf::RenderWindow &window);
   void drawSelection(sf::RenderWindow &window, const Body &body) const;
+  sf::FloatRect drawRing(sf::RenderWindow &window, const Body &body) const;
+  void drawReadout(sf::RenderWindow &window, const Body &body,
+                   const sf::FloatRect &ring) const;
   void drawSpawnPreview(sf::RenderWindow &window) const;
 };
 

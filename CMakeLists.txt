@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
 project(NBody LANGUAGES CXX)
 
-# Set output directory for the binary
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -28,18 +27,14 @@ string(REGEX REPLACE "(..)" "0x\\1," font_bytes "${font_bytes}")
 file(CONFIGURE OUTPUT generated/BodyInfoFont.h
      CONTENT "constexpr unsigned char body_info_font[] = {@font_bytes@};\n")
 
-# Grab all source files
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp)
 
-# Create executable
 add_executable(NBody ${SOURCES})
 
-# Include the header files
 target_include_directories(NBody PRIVATE
   include "${CMAKE_CURRENT_BINARY_DIR}/generated"
 )
 
-# Link SFML
 target_link_libraries(NBody PRIVATE sfml-graphics sfml-window sfml-system
                                     Threads::Threads)
 
@@ -56,7 +51,8 @@ if(BUILD_TESTING)
   endfunction()
 
   set(tree_sources src/Quad.cpp src/Quadtree.cpp)
-  set(simulation_sources ${tree_sources} src/Simulation.cpp)
+  set(simulation_sources ${tree_sources} src/Simulation.cpp
+                         src/CollisionSolver.cpp)
   set(control_sources src/Camera.cpp src/InteractionController.cpp
                       src/BodyPanel.cpp)
 

@@ -1,5 +1,6 @@
 #include "Scenarios.h"
 #include "Startup.h"
+#include "TestCheck.h"
 
 #include <algorithm>
 #include <array>
@@ -20,15 +21,6 @@ namespace
 {
 using Bodies = std::vector<Body>;
 using Bits = std::array<std::uint32_t, 10>;
-
-void check(bool passed, const char *message)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s\n", message);
-    std::exit(EXIT_FAILURE);
-  }
-}
 
 void rejects(auto generate)
 {

@@ -24,12 +24,12 @@ Quad Quad::newContaining(const std::vector<Body> &bodies)
   const float size = std::max(max_x - min_x, max_y - min_y);
 
   return {center, size};
-};
+}
 
 int Quad::findQuad(const Vec2 &pos) const
 {
   return ((pos.y > center.y) << 1) | (pos.x > center.x);
-};
+}
 
 std::array<Quad, 4> Quad::subdivide() const
 {

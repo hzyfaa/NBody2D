@@ -2,6 +2,8 @@
 #define INTERACTION_TEST_H
 
 #include "Body.h"
+#include "TestCheck.h"
+
 #include <SFML/Window/Event.hpp>
 #include <array>
 #include <bit>
@@ -11,15 +13,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string_view>
-
-inline void check(bool passed, const char *name)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s failed\n", name);
-    std::exit(EXIT_FAILURE);
-  }
-}
 
 struct ManualClock
 {

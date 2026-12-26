@@ -51,81 +51,93 @@ void InteractionController::handleEvent(const sf::Event &event)
 
   if (key_event)
   {
-    if (pressed && (event.key.code == sf::Keyboard::B ||
-                    (event.key.code == sf::Keyboard::E && selectedBody())))
-    {
-      pan_anchor.reset();
-      drag_start.reset();
-      if (event.key.code == sf::Keyboard::B)
-        body_panel.showLaunch();
-      else
-        body_panel.showSelected(*selected_index, *selectedBody());
-    }
-    else if (pressed && event.key.code == sf::Keyboard::Escape)
-    {
-      selected_index.reset();
-      tracking = false;
-    }
-    else if (pressed && event.key.code == sf::Keyboard::T && selectedBody())
-    {
-      pan_anchor.reset();
-      tracking = !tracking;
-      updateTracking();
-    }
-    else if (pressed && event.key.code == sf::Keyboard::F)
-    {
-      if (const Body *body = selectedBody())
-      {
-        tracking = false;
-        pan_anchor.reset();
-        camera.centerOn(body->position);
-      }
-    }
-    return;
+    if (pressed)
+      handleKey(event.key.code);
   }
-
-  if (event.type == sf::Event::MouseMoved)
+  else if (event.type == sf::Event::MouseMoved)
   {
     if (pan_anchor)
       camera.panTo(*pan_anchor, Vec2(event.mouseMove.x, event.mouseMove.y));
-    return;
   }
+  else if (event.type == sf::Event::MouseWheelScrolled)
+    handleWheel(event.mouseWheelScroll);
+  else if (event.type == sf::Event::MouseButtonPressed ||
+           event.type == sf::Event::MouseButtonReleased)
+    handleMouseButton(event.mouseButton,
+                      event.type == sf::Event::MouseButtonPressed);
+}
 
-  if (event.type == sf::Event::MouseWheelScrolled)
+void InteractionController::handleKey(sf::Keyboard::Key key)
+{
+  if (key == sf::Keyboard::B || (key == sf::Keyboard::E && selectedBody()))
   {
-    const auto &wheel = event.mouseWheelScroll;
-    if (wheel.wheel == sf::Mouse::VerticalWheel)
-    {
-      camera.zoomAt(Vec2(wheel.x, wheel.y), wheel.delta);
-      updateTracking();
-    }
-    return;
+    pan_anchor.reset();
+    drag_start.reset();
+    if (key == sf::Keyboard::B)
+      body_panel.showLaunch();
+    else
+      body_panel.showSelected(*selected_index, *selectedBody());
   }
-
-  if (event.type != sf::Event::MouseButtonPressed &&
-      event.type != sf::Event::MouseButtonReleased)
-    return;
-  const auto &button = event.mouseButton;
-  const Vec2 cursor(button.x, button.y);
-  if (button.button == sf::Mouse::Right)
+  else if (key == sf::Keyboard::Escape)
   {
-    if (event.type == sf::Event::MouseButtonPressed)
+    selected_index.reset();
+    tracking = false;
+  }
+  else if (key == sf::Keyboard::T && selectedBody())
+  {
+    pan_anchor.reset();
+    tracking = !tracking;
+    updateTracking();
+  }
+  else if (key == sf::Keyboard::F)
+  {
+    if (const Body *body = selectedBody())
     {
       tracking = false;
-      pan_anchor = camera.screenToWorld(cursor);
-    }
-    else if (pan_anchor)
-    {
-      camera.panTo(*pan_anchor, cursor);
       pan_anchor.reset();
+      camera.centerOn(body->position);
     }
-    return;
   }
+}
 
-  if (button.button != sf::Mouse::Left)
-    return;
+void InteractionController::handleWheel(
+    const sf::Event::MouseWheelScrollEvent &wheel)
+{
+  if (wheel.wheel == sf::Mouse::VerticalWheel)
+  {
+    camera.zoomAt(Vec2(wheel.x, wheel.y), wheel.delta);
+    updateTracking();
+  }
+}
 
-  if (event.type == sf::Event::MouseButtonPressed)
+void InteractionController::handleMouseButton(
+    const sf::Event::MouseButtonEvent &button, bool pressed)
+{
+  const Vec2 cursor(button.x, button.y);
+  if (button.button == sf::Mouse::Right)
+    handlePanButton(cursor, pressed);
+  else if (button.button == sf::Mouse::Left)
+    handleLaunchButton(cursor, pressed);
+}
+
+void InteractionController::handlePanButton(Vec2 cursor, bool pressed)
+{
+  if (pressed)
+  {
+    tracking = false;
+    pan_anchor = camera.screenToWorld(cursor);
+  }
+  else if (pan_anchor)
+  {
+    camera.panTo(*pan_anchor, cursor);
+    pan_anchor.reset();
+  }
+}
+
+// Shift selects. A plain drag launches a body on release.
+void InteractionController::handleLaunchButton(Vec2 cursor, bool pressed)
+{
+  if (pressed)
   {
     if (left_shift || right_shift)
     {

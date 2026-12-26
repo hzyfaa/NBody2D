@@ -1,4 +1,5 @@
 #include "Quadtree.h"
+#include "TestCheck.h"
 
 #include <bit>
 #include <cmath>
@@ -10,15 +11,6 @@
 
 namespace
 {
-void check(bool passed, const char *message)
-{
-  if (!passed)
-  {
-    std::fprintf(stderr, "%s\n", message);
-    std::exit(EXIT_FAILURE);
-  }
-}
-
 bool sameBits(Vec2 a, Vec2 b)
 {
   return std::bit_cast<std::uint32_t>(a.x) ==

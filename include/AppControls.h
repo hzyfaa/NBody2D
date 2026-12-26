@@ -5,6 +5,7 @@
 #include "InteractionController.h"
 #include "Simulation.h"
 #include "WorkPartition.h"
+
 #include <SFML/Window/Event.hpp>
 #include <chrono>
 
